@@ -3,6 +3,7 @@ name = "dust-it-off"
 version = "0.2.0"
 description = "Separate tracks into 4 stems (Kim Mel-Band RoFormer + splifft BS-RoFormer SW) and pack them as Traktor stem files (Apple AAC), one at a time or in batch with a Flet app"
 readme = "README.md"
+license = "GPL-3.0-or-later"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     # No "inference" extra: it pulls torchcodec, which make_traktor_stems.py stubs out

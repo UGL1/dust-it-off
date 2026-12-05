@@ -12,6 +12,6 @@ projet/build/
 .vscode/
 .claude/settings.local.json
 
-# The logo font is licensed for personal use only: not redistributed.
-# Put "Bad Coma.ttf" in projet/assets/fonts/ to regenerate the logo (assets/make_logo.py).
-projet/assets/fonts/
+# Former logo font (personal use only): kept out of the repository.
+# The logo now uses Rubik Dirt (OFL), which is committed in projet/assets/fonts/.
+projet/assets/fonts/Bad Coma.ttf

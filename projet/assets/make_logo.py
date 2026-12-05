@@ -2,7 +2,7 @@
 
 Layout like the Traktor Pro 4 wordmark: a large word, a thin slash, then a smaller,
 lighter second part. Flat colours (no gradient inside the letters).
-Font: Bad Coma (assets/fonts, Imagex 2014, "free for personal use ONLY"; capitals only).
+Font: Rubik Dirt (assets/fonts, Rubik Filtered Project, SIL Open Font License 1.1, see OFL-RubikDirt.txt).
 
 Run:  uv run assets/make_logo.py   -> writes the PNG / ICO files next to this script.
 """
@@ -14,7 +14,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
-FONT = HERE / "fonts" / "Bad Coma.ttf"
+FONT = HERE / "fonts" / "RubikDirt-Regular.ttf"
 
 BACKGROUND = (14, 14, 15)       # Traktor window background
 MAIN_TEXT = (236, 236, 236)     # "DUST IT"
@@ -23,6 +23,11 @@ SLASH = (130, 130, 135)
 ORANGE = (255, 122, 26)         # Traktor deck orange
 
 SCALE = 4  # draw big, then downscale: smooth edges
+
+
+def bang_gap(gap: int) -> int:
+    """Space between "OFF" and the orange "!" in the wordmark."""
+    return int(gap * 0.9)
 
 
 def font(size: int) -> ImageFont.FreeTypeFont:
@@ -62,7 +67,7 @@ def wordmark(height: int = 120, background: tuple | None = None) -> Image.Image:
     gap = int(cap_h * 0.14)
     slash_w = int(cap_h * 0.40)
     pad = int(cap_h * 0.32)
-    width = main.width + gap + slash_w + gap + off.width + int(gap * 0.3) + bang.width + 2 * pad
+    width = main.width + gap + slash_w + gap + off.width + bang_gap(gap) + bang.width + 2 * pad
     canvas_h = cap_h + 2 * pad
     fill = (background + (255,)) if background else (0, 0, 0, 0)
     canvas = Image.new("RGBA", (width, canvas_h), fill)
@@ -79,7 +84,7 @@ def wordmark(height: int = 120, background: tuple | None = None) -> Image.Image:
     x += slash_w + gap
     # second part: smaller, on the same baseline
     canvas.alpha_composite(solid(off, LIGHT_TEXT), (x, baseline - off.height))
-    x += off.width + int(gap * 0.3)
+    x += off.width + bang_gap(gap)
     canvas.alpha_composite(solid(bang, ORANGE), (x, baseline - bang.height))
     return canvas.resize((canvas.width // SCALE, canvas.height // SCALE), Image.LANCZOS)
 
@@ -99,7 +104,7 @@ def icon(side: int = 512) -> Image.Image:
     f = ImageFont.truetype(str(FONT), int(s * 0.80))
     d = text_mask("D", f)
     bang = text_mask("!", f)
-    gap = -int(s * 0.03)  # the letters' horizontal streaks overlap a little
+    gap = int(s * 0.035)  # space between "D" and "!"
     total = d.width + gap + bang.width
     if total > s * 0.86:  # keep a margin inside the tile
         k = s * 0.86 / total

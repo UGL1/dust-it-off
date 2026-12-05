@@ -1,9 +1,12 @@
 // Language switch (EN / FR). Content in both languages is in the page, marked lang="en"
 // or lang="fr"; CSS shows only the blocks of <html data-lang>. The choice is kept in
 // localStorage (nothing is sent anywhere).
+// The published pages are built by build.py with one language each (/ and /fr/); they
+// carry <html data-static-lang> and need none of this.
 (function () {
   const KEY = "dio-lang";
   const root = document.documentElement;
+  if (root.hasAttribute("data-static-lang")) return;
 
   function initial() {
     try {

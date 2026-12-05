@@ -1,4 +1,5 @@
-# Publishes the site/ folder to GitHub Pages at every push to main that changes it.
+# Builds the website (site/build.py: one page per language, sitemap...) and publishes it
+# to GitHub Pages at every push to main that changes site/.
 name: Deploy website
 
 on:
@@ -25,8 +26,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - run: python3 site/build.py _site
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4

@@ -6,6 +6,8 @@ __pycache__/
 # Build outputs (installers go to GitHub Releases, not in git)
 projet/dist/
 projet/build/
+# website build output (site/build.py)
+_site/
 
 # Editors / local tools
 .idea/

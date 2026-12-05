@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Dust It Off! — Traktor stem files from any track</title>
-  <meta name="title-en" content="Dust It Off! — Traktor stem files from any track">
-  <meta name="title-fr" content="Dust It Off! — Des fichiers stems Traktor à partir de n'importe quel morceau">
-  <meta name="description" content="Dust It Off! is a free Windows app that splits your tracks into drums, bass, other and vocals with AI and packs them as NI Stems files for Traktor.">
+  <title>Dust It Off! — Free Traktor stem maker: turn any MP3 into stems</title>
+  <meta name="title-en" content="Dust It Off! — Free Traktor stem maker: turn any MP3 into stems">
+  <meta name="title-fr" content="Dust It Off! — Créez gratuitement des stems Traktor à partir de vos MP3">
+  <meta name="description" lang="en" content="Free Windows app that turns any MP3, FLAC or WAV into a Traktor stem file: AI stem separation into drums, bass, melody and vocals, packed as NI Stems with tags and cover art.">
+  <meta name="description" lang="fr" content="Application Windows gratuite qui transforme vos MP3, FLAC ou WAV en fichiers stems Traktor : séparation par IA en batterie, basse, mélodie et voix, au format NI Stems avec tags et pochette.">
   <link rel="icon" href="assets/icon.ico">
   <link rel="apple-touch-icon" href="assets/icon.png">
   <link rel="stylesheet" href="style.css">
@@ -21,6 +22,7 @@
       <a href="#features"><span lang="en">Features</span><span lang="fr">Fonctions</span></a>
       <a href="#how"><span lang="en">How it works</span><span lang="fr">Fonctionnement</span></a>
       <a href="#download"><span lang="en">Download</span><span lang="fr">Télécharger</span></a>
+      <a href="#faq">FAQ</a>
       <a href="#contact">Contact</a>
       <a href="legal.html"><span lang="en">Legal</span><span lang="fr">Mentions légales</span></a>
     </nav>
@@ -37,10 +39,10 @@
   <section class="hero">
     <div class="wrap">
       <img class="logo" src="assets/logo_wordmark.png" alt="Dust It Off!">
-      <p class="tagline">
+      <h1 class="tagline">
         <span lang="en">Give your old tracks a second life as <strong>Traktor stems</strong><span class="bang">.</span></span>
         <span lang="fr">Offrez une seconde vie à vos morceaux en <strong>stems Traktor</strong><span class="bang">.</span></span>
-      </p>
+      </h1>
       <p class="sub">
         <span lang="en">Dust It Off! splits any MP3, FLAC or WAV into drums, bass, melody and vocals with state-of-the-art AI models, then packs them into a ready-to-mix NI Stems file, tags and cover art included. Drop a whole folder, press Start, come back to a stems library.</span>
         <span lang="fr">Dust It Off! sépare n'importe quel MP3, FLAC ou WAV en batterie, basse, mélodie et voix grâce à des modèles d'IA de pointe, puis les réunit dans un fichier NI Stems prêt à mixer, tags et pochette compris. Ajoutez un dossier entier, cliquez sur Start, et retrouvez une bibliothèque de stems.</span>
@@ -264,8 +266,48 @@
     </div>
   </section>
 
+  <!-- FAQ -->
+  <section id="faq" class="alt">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="kicker">FAQ</div>
+        <h2><span lang="en">Frequently asked questions</span><span lang="fr">Questions fréquentes</span></h2>
+      </div>
+      <div class="faq">
+        <details>
+          <summary><span lang="en">Is Dust It Off! really free?</span><span lang="fr">Dust It Off! est-elle vraiment gratuite ?</span></summary>
+          <p><span lang="en">Yes. No subscription, no account, no watermark, no limit on the number of tracks. The source code is open (GPL-3.0-or-later). If you like it, you can leave a tip.</span><span lang="fr">Oui. Pas d'abonnement, pas de compte, pas de filigrane, pas de limite sur le nombre de morceaux. Le code source est ouvert (GPL-3.0-or-later). Si elle vous plaît, vous pouvez laisser un pourboire.</span></p>
+        </details>
+        <details>
+          <summary><span lang="en">What is a stem file?</span><span lang="fr">Qu'est-ce qu'un fichier stem ?</span></summary>
+          <p><span lang="en">A stem file (<code>.stem.mp4</code>, NI Stems format) holds the full mix of a track plus four separate parts: drums, bass, other (melody) and vocals. In Traktor's stem decks you can mute, solo or add effects to each part live, for acapellas, instrumentals and mashups.</span><span lang="fr">Un fichier stem (<code>.stem.mp4</code>, format NI Stems) contient le mix complet d'un morceau et quatre parties séparées : batterie, basse, autre (mélodie) et voix. Dans les decks stems de Traktor, vous pouvez couper, isoler ou ajouter des effets sur chaque partie en direct, pour faire des acapellas, des instrumentales ou des mashups.</span></p>
+        </details>
+        <details>
+          <summary><span lang="en">Do I need Traktor?</span><span lang="fr">Faut-il Traktor ?</span></summary>
+          <p><span lang="en">No. Dust It Off! was designed for Traktor Pro 4, but a stem file is a standard MP4 audio file: any player plays its full mix, and other software that supports the Stems format can use the separate parts.</span><span lang="fr">Non. Dust It Off! a été conçue pour Traktor Pro 4, mais un fichier stem est un fichier audio MP4 standard : n'importe quel lecteur joue le mix complet, et les autres logiciels compatibles avec le format Stems peuvent utiliser les parties séparées.</span></p>
+        </details>
+        <details>
+          <summary><span lang="en">Do I need an NVIDIA graphics card?</span><span lang="fr">Faut-il une carte graphique NVIDIA ?</span></summary>
+          <p><span lang="en">It is strongly recommended: the AI separation is many times faster on a recent NVIDIA GPU. Without one, the separation runs on the processor, which works but is very slow.</span><span lang="fr">C'est fortement recommandé : la séparation par IA est bien plus rapide sur un GPU NVIDIA récent. Sans, la séparation tourne sur le processeur, ce qui fonctionne mais très lentement.</span></p>
+        </details>
+        <details>
+          <summary><span lang="en">Which audio formats can I convert to stems?</span><span lang="fr">Quels formats audio peut-on convertir en stems ?</span></summary>
+          <p><span lang="en">MP3, FLAC and WAV. Each track becomes a <code>.stem.mp4</code> file encoded with Apple's AAC encoder, with its tags (title, artist, BPM, key) and cover art.</span><span lang="fr">MP3, FLAC et WAV. Chaque morceau devient un fichier <code>.stem.mp4</code> encodé avec l'encodeur AAC d'Apple, avec ses tags (titre, artiste, BPM, tonalité) et sa pochette.</span></p>
+        </details>
+        <details>
+          <summary><span lang="en">Is my music uploaded anywhere?</span><span lang="fr">Ma musique est-elle envoyée quelque part ?</span></summary>
+          <p><span lang="en">No. The AI stem separation runs entirely on your PC. The internet is only used to download the AI models and the AAC encoder once, and to search for missing cover art.</span><span lang="fr">Non. La séparation des stems par IA tourne entièrement sur votre PC. Internet ne sert qu'à télécharger une fois les modèles d'IA et l'encodeur AAC, et à chercher les pochettes manquantes.</span></p>
+        </details>
+        <details>
+          <summary><span lang="en">Is there a Mac version?</span><span lang="fr">Existe-t-il une version Mac ?</span></summary>
+          <p><span lang="en">Not yet: Dust It Off! runs on Windows 10 and 11 (64-bit) only for now.</span><span lang="fr">Pas encore : Dust It Off! ne fonctionne pour l'instant que sous Windows 10 et 11 (64 bits).</span></p>
+        </details>
+      </div>
+    </div>
+  </section>
+
   <!-- Made by Claude Code -->
-  <section id="made-by" class="alt">
+  <section id="made-by">
     <div class="wrap">
       <div class="claude-card">
         <a href="https://claude.com/claude-code" target="_blank" rel="noopener"><img src="assets/claude-logo.svg" alt="Claude"></a>

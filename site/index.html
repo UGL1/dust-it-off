@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dust It Off! — Traktor stem files from any track</title>
+  <meta name="title-en" content="Dust It Off! — Traktor stem files from any track">
+  <meta name="title-fr" content="Dust It Off! — Des fichiers stems Traktor à partir de n'importe quel morceau">
+  <meta name="description" content="Dust It Off! is a free Windows app that splits your tracks into drums, bass, other and vocals with AI and packs them as NI Stems files for Traktor.">
+  <link rel="icon" href="assets/icon.ico">
+  <link rel="apple-touch-icon" href="assets/icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="lang.js"></script>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Dust It Off!"><img src="assets/logo_wordmark.png" alt="Dust It Off!"></a>
+    <nav>
+      <a href="#features"><span lang="en">Features</span><span lang="fr">Fonctions</span></a>
+      <a href="#how"><span lang="en">How it works</span><span lang="fr">Fonctionnement</span></a>
+      <a href="#download"><span lang="en">Download</span><span lang="fr">Télécharger</span></a>
+      <a href="#contact">Contact</a>
+      <a href="legal.html"><span lang="en">Legal</span><span lang="fr">Mentions légales</span></a>
+    </nav>
+    <div class="lang-switch" role="group" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="fr" aria-pressed="false">FR</button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="wrap">
+      <img class="logo" src="assets/logo_wordmark.png" alt="Dust It Off!">
+      <p class="tagline">
+        <span lang="en">Give your old tracks a second life as <strong>Traktor stems</strong><span class="bang">.</span></span>
+        <span lang="fr">Offrez une seconde vie à vos morceaux en <strong>stems Traktor</strong><span class="bang">.</span></span>
+      </p>
+      <p class="sub">
+        <span lang="en">Dust It Off! splits any MP3, FLAC or WAV into drums, bass, melody and vocals with state-of-the-art AI models, then packs them into a ready-to-mix NI Stems file, tags and cover art included. Drop a whole folder, press Start, come back to a stems library.</span>
+        <span lang="fr">Dust It Off! sépare n'importe quel MP3, FLAC ou WAV en batterie, basse, mélodie et voix grâce à des modèles d'IA de pointe, puis les réunit dans un fichier NI Stems prêt à mixer, tags et pochette compris. Ajoutez un dossier entier, cliquez sur Start, et retrouvez une bibliothèque de stems.</span>
+      </p>
+      <figure class="free-badge">
+        <figcaption>
+          <span lang="en">Refuse to buy a "vibe-coded" app.<br>Dust It Off! is free.</span>
+          <span lang="fr">Refusez d'acheter une application « vibe codée ».<br>Dust It Off! est gratuit.</span>
+        </figcaption>
+        <img src="assets/dont-pay-vibe-coded.webp" alt="Don't pay for vibe coded software">
+      </figure>
+      <div class="cta">
+        <a class="btn btn-primary" href="#download">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5v-2z"/></svg>
+          <span lang="en">Download for Windows</span><span lang="fr">Télécharger pour Windows</span>
+        </a>
+        <a class="btn btn-ghost" href="#how"><span lang="en">How it works</span><span lang="fr">Comment ça marche</span></a>
+      </div>
+      <div class="badges">
+        <span class="badge"><span class="dot"></span><span lang="en">Free</span><span lang="fr">Gratuit</span></span>
+        <span class="badge"><span class="dot blue"></span>Windows 10 / 11 (64-bit)</span>
+        <span class="badge"><span class="dot orange"></span><span lang="en">Runs 100% on your PC</span><span lang="fr">Tourne 100 % sur votre PC</span></span>
+      </div>
+
+      <!-- App mockup: drawn in HTML/CSS, the track names are examples -->
+      <div class="mockup" aria-hidden="true">
+        <div class="mock-title"><img src="assets/icon.png" alt="">Dust It Off!<span class="win">–□✕</span></div>
+        <div class="mock-head">
+          <img class="mlogo" src="assets/logo_wordmark.png" alt="">
+          <div class="mock-tabs">
+            <div class="mock-tab on">☰<span>Queue</span></div>
+            <div class="mock-tab">⚙<span>Settings</span></div>
+          </div>
+        </div>
+        <div class="mock-body">
+          <div class="mock-actions">
+            <span class="mock-btn">＋ Add folder</span>
+            <span class="mock-btn">＋ Add files</span>
+            <span class="mock-btn fill">❚❚ Pause</span>
+            <span class="mock-btn text">Clear finished</span>
+          </div>
+          <div class="mock-status">Processing · 4 file(s) · 1 done · 2 waiting</div>
+          <div class="mock-progress"><span></span></div>
+          <div class="mock-list">
+            <div class="mock-row">
+              <div class="cover c1"></div><span class="st done">✓</span>
+              <div class="info"><div class="name">Night Drive (Extended Mix).flac</div>
+                <div class="meta">Done in 41 s (new) → Stems\Night Drive (Extended Mix).stem.mp4</div>
+                <div class="cov ok">▣ Cover already present</div></div>
+            </div>
+            <div class="mock-row">
+              <div class="cover c2"></div><span class="st run"></span>
+              <div class="info"><div class="name">Old School Groove (Original Mix).mp3</div>
+                <div class="meta">2. Drums / bass / other: chunk 7/11</div>
+                <div class="cov ok">▣ Cover found, 100% certain — added</div></div>
+              <div class="bar"><span></span></div>
+            </div>
+            <div class="mock-row">
+              <div class="cover c3 dim"></div><span class="st wait"></span>
+              <div class="info"><div class="name">Sunset Boulevard (Dub).wav</div>
+                <div class="meta">Music\Vinyl rips</div>
+                <div class="cov warn">▣ Cover found, 72% certain — ignored</div></div>
+            </div>
+            <div class="mock-row">
+              <div class="cover c4">♪</div><span class="st wait"></span>
+              <div class="info"><div class="name">Untitled B2.mp3</div>
+                <div class="meta">Music\Vinyl rips</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="mock-foot"><span><img src="assets/bmc-logo.svg" alt="">Leave me a tip!</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section id="features" class="alt">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="kicker"><span lang="en">What it does</span><span lang="fr">Ce qu'elle fait</span></div>
+        <h2><span lang="en">From a stereo file to four stems, in one click</span><span lang="fr">D'un fichier stéréo à quatre stems, en un clic</span></h2>
+        <p class="dim">
+          <span lang="en">Point it at your music folder and let it work: every track becomes a <code>.stem.mp4</code> file with the full mix and four separate parts you can mute, solo and process live.</span>
+          <span lang="fr">Indiquez votre dossier de musique et laissez-la travailler : chaque morceau devient un fichier <code>.stem.mp4</code> contenant le mix complet et quatre parties séparées, que vous pouvez couper, isoler et traiter en direct.</span>
+        </p>
+        <div class="stems">
+          <span class="stem"><i style="background:#f0453a"></i>Drums</span>
+          <span class="stem"><i style="background:#ffb31a"></i>Bass</span>
+          <span class="stem"><i style="background:#4cc27a"></i>Other</span>
+          <span class="stem"><i style="background:#3d8bff"></i>Vocals</span>
+        </div>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a4 4 0 0 1 4 4v4a4 4 0 0 1-8 0V7a4 4 0 0 1 4-4zm-7 8h2a5 5 0 0 0 10 0h2a7 7 0 0 1-6 6.92V21h-2v-3.08A7 7 0 0 1 5 11z"/></svg></div>
+          <h3><span lang="en">Top-tier separation</span><span lang="fr">Séparation haut de gamme</span></h3>
+          <p><span lang="en">Vocals by Kim's Mel-Band RoFormer, drums / bass / other by BS-RoFormer SW: two of the best open models available today.</span><span lang="fr">Voix par le Mel-Band RoFormer de Kim, batterie / basse / reste par BS-RoFormer SW : deux des meilleurs modèles ouverts actuels.</span></p>
+        </div>
+        <div class="card">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h18v2H3zm0 6h18v2H3zm0 6h12v2H3z"/></svg></div>
+          <h3><span lang="en">Batch queue</span><span lang="fr">File d'attente</span></h3>
+          <p><span lang="en">Add folders or files, pause instantly, close the app and resume later: the queue is saved after every change.</span><span lang="fr">Ajoutez des dossiers ou des fichiers, mettez en pause instantanément, fermez l'app et reprenez plus tard : la file est sauvegardée à chaque changement.</span></p>
+        </div>
+        <div class="card">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h16v16H4zm2 2v9l3.5-3.5 3 3L15 12l3 3V6z"/></svg></div>
+          <h3><span lang="en">Missing covers, found</span><span lang="fr">Pochettes manquantes retrouvées</span></h3>
+          <p><span lang="en">Tracks without artwork get one from Apple Music or Deezer, only if the match is as certain as you decide. Your original files are never modified.</span><span lang="fr">Les morceaux sans pochette en reçoivent une depuis Apple Music ou Deezer, seulement si la correspondance est aussi sûre que vous le décidez. Vos fichiers d'origine ne sont jamais modifiés.</span></p>
+        </div>
+        <div class="card">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3 6 6.5.9-4.7 4.6 1.1 6.5L12 17l-5.9 3 1.1-6.5L2.5 8.9 9 8z"/></svg></div>
+          <h3><span lang="en">Sample-exact stems</span><span lang="fr">Stems exacts à l'échantillon</span></h3>
+          <p><span lang="en">The four stems add up exactly to the original mix (24-bit), then are encoded with Apple's AAC encoder at its highest quality.</span><span lang="fr">Les quatre stems s'additionnent exactement au mix d'origine (24 bits), puis sont encodés avec l'encodeur AAC d'Apple à sa qualité maximale.</span></p>
+        </div>
+        <div class="card">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 2h10v2H7zm-3 4h16v14H4zm4 4v6l5-3z"/></svg></div>
+          <h3><span lang="en">Tags kept</span><span lang="fr">Tags conservés</span></h3>
+          <p><span lang="en">Title, artist, BPM, key, comments and artwork are copied from the source file, so your library stays organised.</span><span lang="fr">Titre, artiste, BPM, tonalité, commentaires et pochette sont recopiés depuis le fichier source : votre bibliothèque reste organisée.</span></p>
+        </div>
+        <div class="card">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1l9 4v6c0 5.5-3.8 10.7-9 12-5.2-1.3-9-6.5-9-12V5z"/></svg></div>
+          <h3><span lang="en">Private by design</span><span lang="fr">Respect de la vie privée</span></h3>
+          <p><span lang="en">Everything runs locally on your graphics card. No account, no upload of your music, no tracking.</span><span lang="fr">Tout tourne localement sur votre carte graphique. Pas de compte, aucun envoi de votre musique, aucun pistage.</span></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Traktor / without Traktor -->
+  <section id="traktor">
+    <div class="wrap split">
+      <div>
+        <div class="section-head" style="margin-bottom:20px">
+          <div class="kicker">Traktor</div>
+          <h2><span lang="en">Built for Traktor. Works without it.</span><span lang="fr">Pensée pour Traktor. Fonctionne sans.</span></h2>
+        </div>
+        <p>
+          <span lang="en">Dust It Off! was designed first and foremost for <strong>Traktor Pro 4</strong>: its files follow the NI Stems format, use the AAC codec that Traktor for Windows reads, and show up in your collection like any other track, ready for stem decks.</span>
+          <span lang="fr">Dust It Off! a été conçue avant tout pour <strong>Traktor Pro 4</strong> : ses fichiers suivent le format NI Stems, utilisent le codec AAC que Traktor pour Windows sait lire, et apparaissent dans votre collection comme n'importe quel morceau, prêts pour les decks stems.</span>
+        </p>
+        <p>
+          <span lang="en">But you don't need Traktor to use it. A stem file is a standard MP4 audio file: any player plays its full mix, and other DJ or audio software that understands the Stems format can use the separate parts.</span>
+          <span lang="fr">Mais Traktor n'est pas nécessaire pour l'utiliser. Un fichier stem est un fichier audio MP4 standard : n'importe quel lecteur joue son mix complet, et les autres logiciels DJ ou audio compatibles avec le format Stems peuvent utiliser les parties séparées.</span>
+        </p>
+      </div>
+      <div class="note blue">
+        <p><strong><span lang="en">Good to know</span><span lang="fr">Bon à savoir</span></strong></p>
+        <p class="small" style="margin:0">
+          <span lang="en">Dust It Off! is an independent project. It is not affiliated with, endorsed or sponsored by Native Instruments. Traktor and Stems are trademarks of their respective owners.</span>
+          <span lang="fr">Dust It Off! est un projet indépendant. Il n'est ni affilié à Native Instruments, ni approuvé ou sponsorisé par Native Instruments. Traktor et Stems sont des marques de leurs propriétaires respectifs.</span>
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section id="how" class="alt">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="kicker"><span lang="en">How it works</span><span lang="fr">Fonctionnement</span></div>
+        <h2><span lang="en">Four steps per track, all on your machine</span><span lang="fr">Quatre étapes par morceau, toutes sur votre machine</span></h2>
+      </div>
+      <div class="steps">
+        <div class="step"><h3><span lang="en">Vocals</span><span lang="fr">Voix</span></h3>
+          <p><span lang="en">Mel-Band RoFormer (Kimberley Jensen) extracts the vocals from the full mix.</span><span lang="fr">Le Mel-Band RoFormer (Kimberley Jensen) extrait la voix du mix complet.</span></p></div>
+        <div class="step"><h3><span lang="en">Instruments</span><span lang="fr">Instruments</span></h3>
+          <p><span lang="en">BS-RoFormer SW splits what's left into drums, bass and other (guitar and piano go to "other").</span><span lang="fr">BS-RoFormer SW sépare le reste en batterie, basse et autre (guitare et piano vont dans « autre »).</span></p></div>
+        <div class="step"><h3><span lang="en">Exact sum</span><span lang="fr">Somme exacte</span></h3>
+          <p><span lang="en">The tiny residual is shared between the stems so they add up to the original, sample for sample.</span><span lang="fr">Le minuscule résidu est réparti entre les stems pour qu'ils redonnent l'original, échantillon par échantillon.</span></p></div>
+        <div class="step"><h3><span lang="en">Packing</span><span lang="fr">Assemblage</span></h3>
+          <p><span lang="en">Apple AAC encoding, NI Stems container, tags and cover art: done.</span><span lang="fr">Encodage AAC Apple, conteneur NI Stems, tags et pochette : c'est prêt.</span></p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Download -->
+  <section id="download">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="kicker"><span lang="en">Download</span><span lang="fr">Téléchargement</span></div>
+        <h2><span lang="en">Get Dust It Off!</span><span lang="fr">Obtenir Dust It Off!</span></h2>
+      </div>
+      <div class="download-box">
+        <div>
+          <div class="win-only">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5l7.5-1v7H3zm8.5-1.2L21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zm8.5 0H21V21l-9.5-1.3z"/></svg>
+            <span lang="en">Windows only, for now</span><span lang="fr">Windows uniquement, pour l'instant</span>
+          </div>
+          <p class="dim">
+            <span lang="en">Dust It Off! currently supports Windows 10 and 11 (64-bit) only. macOS and Linux are not supported at the moment.</span>
+            <span lang="fr">Dust It Off! ne prend en charge pour l'instant que Windows 10 et 11 (64 bits). macOS et Linux ne sont pas pris en charge pour le moment.</span>
+          </p>
+          <p>
+            <!-- TODO: replace href with the download page / release URL -->
+            <a class="btn btn-primary" href="#" data-todo="download-url">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5v-2z"/></svg>
+              <span lang="en">Download v0.2.0 (installer)</span><span lang="fr">Télécharger la v0.2.0 (installateur)</span>
+            </a>
+          </p>
+          <p class="small">
+            <span lang="en">Two files: <code>DustItOff-0.2.0-setup.exe</code> and <code>DustItOff-0.2.0-setup-1.bin</code> (1.7 GB, most of it is the AI engine). Keep them in the same folder and run the <code>.exe</code>. No administrator rights needed.</span>
+            <span lang="fr">Deux fichiers : <code>DustItOff-0.2.0-setup.exe</code> et <code>DustItOff-0.2.0-setup-1.bin</code> (1,7 Go, surtout le moteur d'IA). Gardez-les dans le même dossier et lancez le <code>.exe</code>. Aucun droit administrateur requis.</span>
+          </p>
+          <p class="small">
+            <span lang="en">The installer isn't code-signed yet: Windows SmartScreen may show a warning ("More info" → "Run anyway").</span>
+            <span lang="fr">L'installateur n'est pas encore signé : Windows SmartScreen peut afficher un avertissement (« Informations complémentaires » → « Exécuter quand même »).</span>
+          </p>
+          <p class="small"><span lang="en">Source code:</span><span lang="fr">Code source :</span> <em class="todo">[TO FILL: source code URL]</em> — <span lang="en">licence</span><span lang="fr">licence</span> GPL-3.0-or-later.</p>
+        </div>
+        <div>
+          <h3><span lang="en">Requirements</span><span lang="fr">Configuration requise</span></h3>
+          <ul class="reqs">
+            <li><span class="k">System</span><span>Windows 10 / 11, 64-bit</span></li>
+            <li><span class="k"><span lang="en">Graphics card</span><span lang="fr">Carte graphique</span></span>
+              <span><span lang="en">NVIDIA GPU with a recent driver, strongly recommended (works on CPU, but very slowly)</span><span lang="fr">GPU NVIDIA avec un pilote récent, fortement recommandé (fonctionne sur le processeur, mais très lentement)</span></span></li>
+            <li><span class="k"><span lang="en">Disk space</span><span lang="fr">Espace disque</span></span><span><span lang="en">about 6 GB (app 4.3 GB + AI models 1.2 GB)</span><span lang="fr">environ 6 Go (app 4,3 Go + modèles d'IA 1,2 Go)</span></span></li>
+            <li><span class="k"><span lang="en">Internet</span><span lang="fr">Internet</span></span>
+              <span><span lang="en">at first launch, to download the AI models and Apple's AAC encoder; then only for cover search</span><span lang="fr">au premier lancement, pour télécharger les modèles d'IA et l'encodeur AAC d'Apple ; ensuite seulement pour la recherche de pochettes</span></span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Made by Claude Code -->
+  <section id="made-by" class="alt">
+    <div class="wrap">
+      <div class="claude-card">
+        <a href="https://claude.com/claude-code" target="_blank" rel="noopener"><img src="assets/claude-logo.svg" alt="Claude"></a>
+        <div>
+          <h2 style="font-size:1.5rem">
+            <span lang="en">Written with <a class="claude-link" href="https://claude.com/claude-code" target="_blank" rel="noopener">Claude Code</a></span>
+            <span lang="fr">Écrite avec <a class="claude-link" href="https://claude.com/claude-code" target="_blank" rel="noopener">Claude Code</a></span>
+          </h2>
+          <p style="margin:0">
+            <span lang="en">The whole app — separation pipeline, batch queue, cover search, encoder setup, interface, logo, installer and this website — was written with Claude Code, Anthropic's AI coding assistant, by the project's author, who steered the design and tested every step.</span>
+            <span lang="fr">Toute l'application — chaîne de séparation, file d'attente, recherche de pochettes, installation de l'encodeur, interface, logo, installateur et ce site — a été écrite avec Claude Code, l'assistant de programmation IA d'Anthropic, par l'auteur du projet, qui a dirigé la conception et testé chaque étape.</span>
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tip -->
+  <section id="tip" class="tip">
+    <div class="wrap">
+      <h2><span lang="en">Enjoying your stems?</span><span lang="fr">Vous aimez vos stems ?</span></h2>
+      <p>
+        <span lang="en">Dust It Off! is free. If it saves you hours of work, you can say thanks with a coffee.</span>
+        <span lang="fr">Dust It Off! est gratuite. Si elle vous fait gagner des heures, vous pouvez dire merci avec un café.</span>
+      </p>
+      <a class="btn btn-bmc" href="https://buymeacoffee.com/ugli" target="_blank" rel="noopener">
+        <img src="assets/bmc-logo.svg" alt="">
+        <span lang="en">Leave me a tip!</span><span lang="fr">Laissez-moi un pourboire !</span>
+      </a>
+    </div>
+  </section>
+
+  <!-- Contact -->
+  <section id="contact" class="alt contact">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="kicker">Contact</div>
+        <h2><span lang="en">Get in touch</span><span lang="fr">Nous contacter</span></h2>
+        <p class="dim">
+          <span lang="en">A question, a bug, an idea? Write to the co-creator of Dust It Off!</span>
+          <span lang="fr">Une question, un bug, une idée ? Écrivez au cocréateur de Dust It Off!</span>
+        </p>
+      </div>
+      <a class="btn btn-ghost email" href="#contact" data-u="cisumilgu" data-d="moc.liamg" data-subject="Dust It Off!">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5h18v14H3zm2 2v.5l7 4.5 7-4.5V7zm14 2.9-7 4.5-7-4.5V17h14z"/></svg>
+        <span lang="en">Send me a message</span><span lang="fr">Envoyez-moi un message</span>
+      </a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="row">
+      <img class="icon" src="assets/icon.png" alt="">
+      <span>Dust It Off! v0.2.0</span>
+      <a href="legal.html"><span lang="en">Legal notice, licences &amp; privacy</span><span lang="fr">Mentions légales, licences et confidentialité</span></a>
+      <a href="https://buymeacoffee.com/ugli" target="_blank" rel="noopener">Buy Me a Coffee</a>
+      <a href="https://claude.com/claude-code" target="_blank" rel="noopener"><span lang="en">Made with Claude Code</span><span lang="fr">Faite avec Claude Code</span></a>
+    </div>
+    <p style="margin:0">
+      <span lang="en">Traktor and Stems are trademarks of Native Instruments; Apple Music and AAC-related names of Apple Inc.; Deezer of Deezer SA; Claude and Claude Code of Anthropic PBC; Windows of Microsoft. Dust It Off! is not affiliated with or endorsed by any of them. Only process music you have the right to use.</span>
+      <span lang="fr">Traktor et Stems sont des marques de Native Instruments ; Apple Music d'Apple Inc. ; Deezer de Deezer SA ; Claude et Claude Code d'Anthropic PBC ; Windows de Microsoft. Dust It Off! n'est affiliée à aucune de ces sociétés ni approuvée par elles. Ne traitez que de la musique que vous avez le droit d'utiliser.</span>
+    </p>
+  </div>
+</footer>
+
+</body>
+</html>

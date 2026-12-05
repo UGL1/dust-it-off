@@ -1,0 +1,35 @@
+[project]
+name = "dust-it-off"
+version = "0.2.0"
+description = "Separate tracks into 4 stems (Kim Mel-Band RoFormer + splifft BS-RoFormer SW) and pack them as Traktor stem files (Apple AAC), one at a time or in batch with a Flet app"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    # No "inference" extra: it pulls torchcodec, which make_traktor_stems.py stubs out
+    # (audio is decoded with ffmpeg instead)
+    "splifft[config,web]",
+    "rich>=14.1",
+    "torch>=2.7",
+    "torchaudio>=2.7",
+    "numpy>=2",
+    "mutagen>=1.47",
+    "flet[desktop]==1.1.4",
+    "pillow>=11",
+]
+
+# PyTorch with CUDA support (NVIDIA GPU) instead of the CPU build from PyPI
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu126" }]
+torchaudio = [{ index = "pytorch-cu126" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
+
+# Windows package (packaging/build.ps1): PyInstaller + Flet's PyInstaller hooks
+[dependency-groups]
+build = [
+    "pyinstaller>=6.16",
+    "flet-cli==1.1.4",
+]

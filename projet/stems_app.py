@@ -1,0 +1,813 @@
+"""Dust It Off!: a Flet desktop app that turns audio files into Traktor stem files.
+
+Uses the pipeline of make_traktor_stems.py (Kim Mel-Band RoFormer for vocals,
+BS-RoFormer SW for drums / bass / other, exact-sum residual distribution, Apple AAC
+via qaac, NI Stems MP4 with the original's tags and cover art).
+
+Run with  `uv run stems_app.py`.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import subprocess
+import sys
+import webbrowser
+from pathlib import Path
+
+
+def prepare_frozen_app() -> None:
+    """Set up the Windows package (PyInstaller, see packaging/): bundled tools and no console.
+
+    Package layout:  DustItOff.exe, _internal/ (Python, torch...), _internal/ffmpeg/,
+    _internal/flet_client/flet.exe (the Flet window).
+    """
+    if not getattr(sys, "frozen", False):
+        return
+    bundle = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
+    os.environ["PATH"] = str(bundle / "ffmpeg") + os.pathsep + os.environ.get("PATH", "")
+    os.environ.setdefault("FLET_VIEW_PATH", str(bundle / "flet_client"))
+    if sys.stdout is None or sys.stderr is None:  # windowed exe: print() needs somewhere to go
+        log_dir = Path(os.environ.get("APPDATA", Path.home())) / "DustItOff"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        log = open(log_dir / "app.log", "w", encoding="utf-8", buffering=1, errors="replace")
+        sys.stdout = sys.stdout or log
+        sys.stderr = sys.stderr or log
+
+
+prepare_frozen_app()
+
+import flet as ft  # noqa: E402
+
+import batch_queue as bq  # noqa: E402
+import codec_setup as cs  # noqa: E402
+
+REFRESH_SECONDS = 0.3
+
+ASSETS = Path(__file__).resolve().parent / "assets"
+LOGO = ASSETS / "logo_wordmark.png"  # transparent background, made by assets/make_logo.py
+ICON = ASSETS / "icon.ico"
+LOGO_HEIGHT = 40
+TIP_URL = "https://buymeacoffee.com/ugli"
+BMC_YELLOW = "#FFDD00"  # Buy Me a Coffee's brand colours
+BMC_DARK = "#0D0C22"
+BMC_LOGO = ASSETS / "bmc-logo.svg"  # official cup, cdn.buymeacoffee.com/buttons/bmc-new-btn-logo.svg
+
+STATUS_ICONS = {
+    bq.PENDING: (ft.Icons.SCHEDULE, ft.Colors.ON_SURFACE_VARIANT),
+    bq.PROCESSING: (ft.Icons.AUTORENEW, ft.Colors.PRIMARY),
+    bq.DONE: (ft.Icons.CHECK_CIRCLE, ft.Colors.TERTIARY),
+    bq.SKIPPED: (ft.Icons.SKIP_NEXT, ft.Colors.SECONDARY),
+    bq.FAILED: (ft.Icons.ERROR, ft.Colors.ERROR),
+}
+
+THUMB_SIZE = 52
+
+# --- Colours, after Traktor Pro 4's dark interface ------------------------------------
+TK_BACKGROUND = "#0E0E0F"   # window background (between the panels)
+TK_PANEL = "#18181A"        # decks / browser panels
+TK_PANEL_HIGH = "#232325"   # buttons, fields (CUE, CUP...)
+TK_PANEL_HIGHEST = "#2C2C2F"
+TK_OUTLINE = "#3A3A3D"
+TK_TEXT = "#D2D2D2"
+TK_TEXT_DIM = "#8C8C8F"
+TK_BLUE = "#3D8BFF"         # MASTER / QUANT / SNAP buttons
+TK_SELECTION = "#23416E"    # selected item of the browser ("Track Collection")
+TK_ORANGE = "#FF7A1A"       # deck letter, gain knob
+TK_GREEN = "#4CC27A"
+TK_RED = "#F0453A"          # play head
+
+
+def traktor_theme() -> ft.Theme:
+    return ft.Theme(
+        color_scheme=ft.ColorScheme(
+            primary=TK_BLUE, on_primary="#FFFFFF",
+            primary_container=TK_SELECTION, on_primary_container="#E3ECFA",
+            secondary=TK_ORANGE, on_secondary="#000000",
+            secondary_container="#4A2A12", on_secondary_container="#FFD9BF",
+            tertiary=TK_GREEN, on_tertiary="#000000",
+            error=TK_RED, on_error="#FFFFFF",
+            surface=TK_PANEL, on_surface=TK_TEXT, on_surface_variant=TK_TEXT_DIM,
+            surface_container_lowest=TK_BACKGROUND, surface_container_low=TK_PANEL,
+            surface_container=TK_PANEL, surface_container_high=TK_PANEL_HIGH,
+            surface_container_highest=TK_PANEL_HIGHEST,
+            outline=TK_OUTLINE, outline_variant="#2A2A2D",
+            inverse_surface=TK_TEXT, on_inverse_surface=TK_BACKGROUND,
+            surface_tint="#00000000",  # no blue tint on raised surfaces
+        ),
+        scaffold_bgcolor=TK_BACKGROUND,
+        divider_color=TK_OUTLINE,
+        tooltip_theme=ft.TooltipTheme(
+            decoration=ft.BoxDecoration(bgcolor=TK_PANEL_HIGHEST, border_radius=4,
+                                        border=ft.Border.all(1, TK_OUTLINE)),
+            text_style=ft.TextStyle(color=TK_TEXT, size=12),
+        ),
+    )
+
+
+def cover_label(item: bq.QueueItem) -> tuple[str, str, str]:
+    """(text, color, icon) of an item's cover art state."""
+    n = item.cover_certainty
+    return {
+        bq.COVER_PRESENT: ("Cover already present", ft.Colors.ON_SURFACE_VARIANT, ft.Icons.IMAGE),
+        bq.COVER_EXACT: ("Cover found, 100% certain — added", ft.Colors.TERTIARY, ft.Icons.VERIFIED),
+        bq.COVER_ACCEPTED: (f"Cover found, {n}% certain — added", ft.Colors.PRIMARY, ft.Icons.ADD_PHOTO_ALTERNATE),
+        bq.COVER_IGNORED: (f"Cover found, {n}% certain — ignored", ft.Colors.SECONDARY, ft.Icons.HIDE_IMAGE),
+        bq.COVER_NOTFOUND: ("Cover not found", ft.Colors.ERROR, ft.Icons.IMAGE_NOT_SUPPORTED),
+        bq.COVER_OFF: ("No cover (online search turned off)", ft.Colors.ON_SURFACE_VARIANT,
+                       ft.Icons.IMAGE_NOT_SUPPORTED),
+        bq.COVER_ERROR: ("Cover search failed", ft.Colors.ERROR, ft.Icons.IMAGE_NOT_SUPPORTED),
+    }.get(item.cover_state, ("", ft.Colors.ON_SURFACE_VARIANT, ft.Icons.MUSIC_NOTE))
+
+# --- Tooltips of the Settings tab --------------------------------------------------
+
+TIP_OUTPUT = ("Folder where the .stem.mp4 files are written.\n"
+              "Changing it applies to files not processed yet.")
+TIP_STRUCTURE = ("When you add a folder, recreate its sub-folders inside the output folder\n"
+                 "(e.g. Music/House/a.mp3 -> <output>/House/a.stem.mp4).\n"
+                 "Off: every stem file goes directly into the output folder.\n"
+                 "Applies to files added after the change.")
+TIP_OVERWRITE = "What to do when the stem file of a track already exists in the output folder."
+TIP_NEVER = "Keep the existing file and skip the track."
+TIP_ALWAYS = "Always process the track again and replace the existing file."
+TIP_IF_BETTER = ("Replace the existing file only if it was made by this app with lower\n"
+                 "encoding settings (lower TVBR level, or same level and lower encoder quality).\n"
+                 "Files made by other tools are never replaced in this mode.")
+TIP_TVBR = ("Apple AAC true variable bitrate (qaac --tvbr): the encoder keeps a constant\n"
+            "quality and spends as many bits as each passage needs.\n"
+            "Higher = better sound, bigger files. Apple's scale has 15 steps (0 to 127).\n"
+            "  ~195 kbps (91): transparent for most listeners\n"
+            "  ~255 kbps (109): transparent for nearly everyone\n"
+            "  ~320 kbps (127): maximum, goes above 320 kbps where the music needs it\n"
+            "Bitrates are averages for stereo 44.1 kHz music; quiet or simple stems use far less.")
+TIP_QUALITY = ("How hard the encoder searches for the best encoding (qaac --quality).\n"
+               "It does not change the file size much, only the encoding time:\n"
+               "  0 = fastest, 1 = balanced, 2 = best (recommended; encoding is a small part\n"
+               "  of the total time, separation takes most of it).")
+TIP_COVERS = ("When a track has no cover art, search for it online (Apple Music, then Deezer)\n"
+              "using its artist and title (tags, or a file name like 'Artist - Title (Mix)').\n"
+              "A cover found is added to the stem file only; the original file is not modified.\n"
+              "Tracks that already have a cover keep it.")
+TIP_COVER_EXACT = ("Add a cover only when title and artist match exactly (version / mix included).\n"
+                   "Safest: no wrong cover, but fewer covers added.")
+TIP_COVER_THRESHOLD = ("Also add covers whose match is less certain, down to the percentage below.\n"
+                       "The certainty compares the title (version / mix included) and requires an\n"
+                       "artist in common; without one, it is halved.\n"
+                       "Around 90%: usually the same track with a slightly different title\n"
+                       "(e.g. 'Radio Edit' instead of 'Extended Mix').\n"
+                       "Below about 70%, wrong covers become likely.")
+TIP_CERTAINTY = ("Minimum certainty for a cover found online to be added.\n"
+                 "Covers below it are shown in the queue as 'ignored' but not added.\n"
+                 "Applies to files not processed yet.")
+TIP_MODELS = ("The separation models are fixed:\n"
+              "  Vocals: Kim's Mel-Band RoFormer\n"
+              "  Drums / bass / other: BS-RoFormer SW (guitar and piano merged into other)\n"
+              "The 4 stems add up exactly to the original before encoding.")
+
+
+def existing_folder(path: str) -> str | None:
+    """Closest existing folder to path (the Windows folder dialog fails on a missing one)."""
+    try:
+        p = Path(path).expanduser()
+        while not p.is_dir():
+            if p.parent == p:
+                return None
+            p = p.parent
+        return str(p)
+    except (OSError, ValueError):
+        return None
+
+
+def info_icon(tooltip: str) -> ft.Icon:
+    return ft.Icon(ft.Icons.INFO_OUTLINE, size=18, color=ft.Colors.ON_SURFACE_VARIANT, tooltip=tooltip)
+
+
+def section_title(text: str, tooltip: str) -> ft.Row:
+    return ft.Row([ft.Text(text, size=16, weight=ft.FontWeight.W_600), info_icon(tooltip)], spacing=6)
+
+
+class QueueRow:
+    """One line of the queue list."""
+
+    def __init__(self, app: StemsApp, item: bq.QueueItem):
+        self.app, self.item_id = app, item.id
+        self.icon = ft.Icon(STATUS_ICONS[item.status][0], size=22)
+        self.title = ft.Text(item.name, weight=ft.FontWeight.W_500, no_wrap=True,
+                             overflow=ft.TextOverflow.ELLIPSIS)
+        self.subtitle = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT, no_wrap=True,
+                                overflow=ft.TextOverflow.ELLIPSIS)
+        self.bar = ft.ProgressBar(width=180, value=0, visible=False)
+        self.remove = ft.IconButton(ft.Icons.CLOSE, icon_size=18, on_click=self.on_remove)
+        self.reveal = ft.IconButton(ft.Icons.FOLDER_OPEN, icon_size=18, visible=False,
+                                    tooltip="Open in Explorer", on_click=self.on_reveal)
+        self.thumb = ft.Container(width=THUMB_SIZE, height=THUMB_SIZE, border_radius=6,
+                                  bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                                  clip_behavior=ft.ClipBehavior.ANTI_ALIAS, alignment=ft.Alignment.CENTER,
+                                  on_click=self.on_thumb_click)
+        self.item = item
+        self.cover_icon = ft.Icon(ft.Icons.IMAGE, size=14)
+        self.cover_text = ft.Text(size=12, no_wrap=True, overflow=ft.TextOverflow.ELLIPSIS)
+        self.cover_line = ft.Row([self.cover_icon, self.cover_text], spacing=4, visible=False)
+        self.control = ft.Container(
+            padding=ft.Padding.symmetric(vertical=4, horizontal=8),
+            content=ft.Row(
+                [self.thumb, self.icon,
+                 ft.Column([self.title, self.subtitle, self.cover_line], spacing=0, expand=True),
+                 self.bar, self.reveal, self.remove],
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            ),
+        )
+        self.key = None
+        self.thumb_key = None
+        self.set(item)
+
+    def set_thumb(self, item: bq.QueueItem) -> None:
+        key = (item.cover_thumb, item.cover_state)
+        if key == self.thumb_key:
+            return
+        self.thumb_key = key
+        data = None
+        if item.cover_thumb:
+            try:
+                data = Path(item.cover_thumb).read_bytes()
+            except OSError:
+                pass
+        text, color, icon = cover_label(item)
+        if data:
+            # Bytes rather than a path: a re-processed file reuses the same thumbnail path
+            self.thumb.content = ft.Image(src=data, width=THUMB_SIZE, height=THUMB_SIZE, fit=ft.BoxFit.COVER,
+                                          opacity=0.35 if item.cover_state == bq.COVER_IGNORED else 1.0)
+        else:
+            self.thumb.content = ft.Icon(icon, size=24, color=ft.Colors.ON_SURFACE_VARIANT)
+        tip = text
+        if item.cover_match:
+            tip += f"\n{item.cover_match}"
+        if data:
+            tip += "\nClick to enlarge"
+        self.thumb.tooltip = tip or "Cover art: not looked at yet"
+        self.cover_line.visible = bool(text)
+        self.cover_text.value, self.cover_text.color = text, color
+        self.cover_icon.icon, self.cover_icon.color = icon, color
+        self.cover_line.tooltip = item.cover_match or None
+
+    def set(self, item: bq.QueueItem) -> None:
+        self.item = item
+        self.set_thumb(item)
+        key = (item.status, item.message, round(item.progress, 3), item.output)
+        if key == self.key:
+            return
+        self.key = key
+        self.icon.icon, self.icon.color = STATUS_ICONS[item.status]
+        self.title.tooltip = f"{item.source}\n-> {item.output or item.rel_out}"
+        if item.status == bq.PENDING:
+            self.subtitle.value = item.message or str(Path(item.source).parent)
+        elif item.status == bq.PROCESSING:
+            self.subtitle.value = item.message
+        elif item.status == bq.DONE:
+            self.subtitle.value = f"{item.message}  ->  {item.output}"
+        else:
+            self.subtitle.value = item.message
+        self.subtitle.color = ft.Colors.ERROR if item.status == bq.FAILED else ft.Colors.ON_SURFACE_VARIANT
+        self.bar.visible = item.status == bq.PROCESSING
+        self.reveal.visible = item.status in (bq.DONE, bq.SKIPPED) and bool(item.output)
+        self.bar.value = item.progress
+        self.remove.tooltip = ("Cancel this file and remove it from the queue"
+                               if item.status == bq.PROCESSING else "Remove from the queue")
+
+    def on_remove(self, e) -> None:
+        self.app.remove_item(self.item_id)
+
+    def on_reveal(self, e) -> None:
+        self.app.reveal_in_explorer(self.item.output)
+
+    def on_thumb_click(self, e) -> None:
+        if self.item.cover_thumb:
+            self.app.show_cover(self.item)
+
+
+class StemsApp:
+    def __init__(self, page: ft.Page):
+        self.page = page
+        self.settings = bq.Settings.load()
+        self.store = bq.QueueStore()
+        self.worker = bq.BatchWorker(self.store, lambda: self.settings)
+        self.tools: cs.ToolStatus | None = None
+        self.rows: dict[str, QueueRow] = {}
+        self.shown_version = -1
+        self.shown_log = 0
+        self.closing = False
+        self.file_picker = ft.FilePicker()
+
+        page.title = bq.APP_NAME
+        if ICON.exists():
+            page.window.icon = str(ICON)
+        page.window.width, page.window.height = 1000, 760
+        page.window.min_width, page.window.min_height = 760, 500
+        page.window.prevent_close = True
+        page.window.on_event = self.on_window_event
+        page.padding = 0
+        page.theme = page.dark_theme = traktor_theme()
+        page.theme_mode = ft.ThemeMode.DARK
+        page.bgcolor = TK_BACKGROUND
+
+        page.add(ft.Tabs(
+            length=2,
+            expand=True,
+            content=ft.Column(expand=True, spacing=0, controls=[
+                ft.Container(bgcolor=TK_PANEL, content=ft.Column(
+                    spacing=0, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, controls=[
+                        self.build_logo(),
+                        ft.TabBar(
+                            tabs=[ft.Tab(label="Queue", icon=ft.Icons.QUEUE_MUSIC),
+                                  ft.Tab(label="Settings", icon=ft.Icons.SETTINGS)],
+                            divider_color=TK_OUTLINE, unselected_label_color=TK_TEXT_DIM),
+                    ])),
+                ft.TabBarView(expand=True, controls=[self.build_queue_tab(),
+                                                     self.build_settings_tab()]),
+                self.build_tip_line(),
+            ]),
+        ))
+        self.refresh(force=True)
+        page.run_task(self.refresh_loop)
+        page.run_task(self.check_codecs, True)
+
+    def build_logo(self) -> ft.Control:
+        if LOGO.exists():
+            logo = ft.Image(src=LOGO.read_bytes(), height=LOGO_HEIGHT, fit=ft.BoxFit.CONTAIN)
+        else:
+            logo = ft.Text(bq.APP_NAME, size=18, weight=ft.FontWeight.BOLD, color=TK_TEXT)
+        # centred above the tabs
+        return ft.Container(content=logo, alignment=ft.Alignment.CENTER,
+                            padding=ft.Padding.only(top=12, bottom=2))
+
+    def build_tip_line(self) -> ft.Control:
+        """Bottom line: a clickable 'Leave me a tip!' link to Buy Me a Coffee."""
+        # styled like Buy Me a Coffee's own buttons: dark cup on their yellow
+        cup = (ft.Image(src=str(BMC_LOGO), height=18, fit=ft.BoxFit.CONTAIN) if BMC_LOGO.exists()
+               else ft.Icon(ft.Icons.LOCAL_CAFE, size=18, color=BMC_DARK))
+        link = ft.Container(
+            content=ft.Row([cup, ft.Text("Leave me a tip!", size=13, weight=ft.FontWeight.W_600,
+                                         color=BMC_DARK)],
+                           spacing=6, tight=True),
+            bgcolor=BMC_YELLOW, padding=ft.Padding.symmetric(horizontal=12, vertical=4),
+            border_radius=8, ink=True, tooltip=TIP_URL, on_click=lambda e: webbrowser.open(TIP_URL))
+        return ft.Container(bgcolor=TK_PANEL, border=ft.Border.only(top=ft.BorderSide(1, TK_OUTLINE)),
+                            padding=ft.Padding.symmetric(vertical=5),
+                            content=ft.Row([link], alignment=ft.MainAxisAlignment.CENTER))
+
+    # --- Queue tab ------------------------------------------------------------------
+
+    def build_queue_tab(self) -> ft.Control:
+        self.add_folder_btn = ft.Button("Add folder", icon=ft.Icons.CREATE_NEW_FOLDER,
+                                        on_click=self.on_add_folder,
+                                        tooltip="Add every mp3 / flac / wav file of a folder and its sub-folders")
+        self.add_files_btn = ft.Button("Add files", icon=ft.Icons.AUDIO_FILE, on_click=self.on_add_files,
+                                       tooltip="Add mp3 / flac / wav files")
+        self.start_btn = ft.FilledButton("Start", icon=ft.Icons.PLAY_ARROW, on_click=self.on_start_pause)
+        self.retry_btn = ft.TextButton("Retry failed", icon=ft.Icons.REPLAY, on_click=self.on_retry,
+                                       tooltip="Put the failed files back in the queue")
+        self.clear_btn = ft.TextButton("Clear finished", icon=ft.Icons.CLEANING_SERVICES,
+                                       on_click=self.on_clear,
+                                       tooltip="Remove the done and skipped files from the list")
+        self.summary = ft.Text()
+        self.current = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT, no_wrap=True,
+                               overflow=ft.TextOverflow.ELLIPSIS)
+        self.overall = ft.ProgressBar(value=0)
+        self.list_view = ft.ListView(expand=True, spacing=0)
+        self.empty_hint = ft.Container(
+            expand=True, alignment=ft.Alignment.CENTER,
+            content=ft.Text("The queue is empty: add a folder or files to get started.",
+                            color=ft.Colors.ON_SURFACE_VARIANT),
+        )
+        self.log_view = ft.ListView(height=110, spacing=0, auto_scroll=True)
+        return ft.Container(
+            padding=16,
+            content=ft.Column(expand=True, controls=[
+                ft.Row([self.add_folder_btn, self.add_files_btn, ft.Container(width=16),
+                        self.start_btn, ft.Container(expand=True), self.retry_btn, self.clear_btn]),
+                self.summary,
+                self.overall,
+                self.current,
+                ft.Container(ft.Stack([self.list_view, self.empty_hint], expand=True), expand=True,
+                             bgcolor=TK_PANEL, border_radius=4, padding=4),
+                ft.Text("LOG", size=11, weight=ft.FontWeight.W_600, color=TK_TEXT_DIM),
+                ft.Container(self.log_view, bgcolor="#000000", border=ft.Border.all(1, TK_OUTLINE),
+                             border_radius=4, padding=6),
+            ]),
+        )
+
+    async def on_add_folder(self, e) -> None:
+        path = await self.file_picker.get_directory_path(dialog_title="Add a folder to the queue")
+        if path:
+            await self.add_paths([Path(path)])
+
+    async def on_add_files(self, e) -> None:
+        files = await self.file_picker.pick_files(
+            dialog_title="Add audio files to the queue", allow_multiple=True,
+            file_type=ft.FilePickerFileType.CUSTOM, allowed_extensions=["mp3", "flac", "wav"])
+        if files:
+            await self.add_paths([Path(f.path) for f in files if f.path])
+
+    async def add_paths(self, paths: list[Path]) -> None:
+        added = await asyncio.to_thread(self.store.add_paths, paths, self.settings.keep_folder_structure)
+        self.toast(f"{added} file(s) added to the queue" if added
+                   else "No new mp3 / flac / wav file found (already queued files are ignored)")
+
+    def on_start_pause(self, e) -> None:
+        if self.worker.running:
+            self.worker.pause()
+        else:
+            self.worker.start()
+
+    def on_retry(self, e) -> None:
+        self.store.retry_failed()
+
+    def on_clear(self, e) -> None:
+        self.store.clear_finished()
+
+    def show_cover(self, item: bq.QueueItem) -> None:
+        """Window with the cover art at 500 x 500."""
+        import cover_lookup
+
+        data = None
+        large = bq.large_cover_path(item.cover_thumb)
+        if large.exists():
+            data = large.read_bytes()
+        else:
+            # files processed before the large copies existed: the cover embedded in the
+            # stem file or in the source, else the thumbnail (enlarged)
+            for path in [item.output, item.source]:
+                if path and Path(path).exists():
+                    data = cover_lookup.embedded_cover(Path(path))
+                    if data:
+                        break
+            if not data:
+                try:
+                    data = Path(item.cover_thumb).read_bytes()
+                except OSError:
+                    return
+        text, color, _ = cover_label(item)
+        side = bq.LARGE_COVER_SIDE
+        self.page.show_dialog(ft.AlertDialog(
+            title=ft.Text(item.name, size=15, no_wrap=True, overflow=ft.TextOverflow.ELLIPSIS, width=side),
+            content=ft.Column(tight=True, spacing=8, controls=[
+                ft.Image(src=data, width=side, height=side, fit=ft.BoxFit.CONTAIN),
+                ft.Text(text + (f" — {item.cover_match}" if item.cover_match else ""), size=12, color=color,
+                        width=side),
+            ]),
+            actions=[ft.TextButton("Close", on_click=lambda e: self.page.pop_dialog())],
+        ))
+
+    def reveal_in_explorer(self, output: str) -> None:
+        """Open Explorer on the stem file (selected), or on its folder."""
+        path = Path(output)
+        if path.exists():
+            subprocess.Popen(f'explorer /select,"{path}"')  # explorer wants the quotes after the comma
+        elif path.parent.exists():
+            os.startfile(path.parent)
+        else:
+            self.toast(f"Not found: {path}")
+
+    def remove_item(self, item_id: str) -> None:
+        self.worker.cancel(item_id)
+        self.store.remove(item_id)
+
+    # --- Settings tab -----------------------------------------------------------------
+
+    def build_settings_tab(self) -> ft.Control:
+        s = self.settings
+        self.output_field = ft.TextField(value=s.output_dir, expand=True, dense=True,
+                                         on_blur=self.on_output_changed, on_submit=self.on_output_changed)
+        self.structure_switch = ft.Switch(label="Keep the folder structure of added folders",
+                                          value=s.keep_folder_structure, tooltip=TIP_STRUCTURE,
+                                          on_change=self.on_structure_changed)
+        self.overwrite_group = ft.RadioGroup(
+            value=s.overwrite, on_change=self.on_overwrite_changed,
+            content=ft.Column(spacing=0, controls=[
+                ft.Radio(value=bq.OVERWRITE_NEVER, label="Never (skip the track)", tooltip=TIP_NEVER),
+                ft.Radio(value=bq.OVERWRITE_IF_BETTER, label="Only if the new file has higher quality settings",
+                         tooltip=TIP_IF_BETTER),
+                ft.Radio(value=bq.OVERWRITE_ALWAYS, label="Always", tooltip=TIP_ALWAYS),
+            ]),
+        )
+        self.tvbr_slider = ft.Slider(min=0, max=len(bq.TVBR_LEVELS) - 1, divisions=len(bq.TVBR_LEVELS) - 1,
+                                     value=bq.TVBR_LEVELS.index(s.tvbr), expand=True, tooltip=TIP_TVBR,
+                                     on_change=self.on_tvbr_changing, on_change_end=self.on_tvbr_changed)
+        self.tvbr_text = ft.Text(width=210)
+        self.quality_group = ft.RadioGroup(
+            value=str(s.quality), on_change=self.on_quality_changed,
+            content=ft.Row([ft.Radio(value="0", label="0  fastest"),
+                            ft.Radio(value="1", label="1  balanced"),
+                            ft.Radio(value="2", label="2  best")]),
+        )
+        self.covers_switch = ft.Switch(label="Add missing cover art", value=s.add_missing_covers,
+                                       tooltip=TIP_COVERS, on_change=self.on_covers_changed)
+        self.cover_mode_group = ft.RadioGroup(
+            value=s.cover_mode, on_change=self.on_cover_mode_changed,
+            content=ft.Column(spacing=0, controls=[
+                ft.Radio(value=bq.COVER_MODE_EXACT, label="Only add covers found with 100% certainty",
+                         tooltip=TIP_COVER_EXACT),
+                ft.Radio(value=bq.COVER_MODE_THRESHOLD, label="Add covers found with at least this certainty:",
+                         tooltip=TIP_COVER_THRESHOLD),
+            ]),
+        )
+        self.certainty_slider = ft.Slider(min=0, max=100, divisions=100, value=s.cover_min_certainty,
+                                          label="{value}%", expand=True, tooltip=TIP_CERTAINTY,
+                                          on_change=self.on_certainty_changing,
+                                          on_change_end=self.on_certainty_changed)
+        self.certainty_text = ft.Text(f"{s.cover_min_certainty}%", width=50)
+        self.update_cover_controls()
+        self.tools_text = ft.Text(selectable=True)
+        self.install_btn = ft.Button("Install missing encoder", icon=ft.Icons.DOWNLOAD, visible=False,
+                                     on_click=lambda e: self.page.run_task(self.offer_install))
+        self.update_tvbr_text()
+        return ft.Container(
+            padding=24,
+            content=ft.Column(scroll=ft.ScrollMode.AUTO, spacing=14, controls=[
+                section_title("Output", TIP_OUTPUT),
+                ft.Row([self.output_field,
+                        ft.Button("Browse", icon=ft.Icons.FOLDER_OPEN, on_click=self.on_browse_output)]),
+                ft.Row([self.structure_switch, info_icon(TIP_STRUCTURE)]),
+                ft.Divider(),
+                section_title("Existing stem files", TIP_OVERWRITE),
+                self.overwrite_group,
+                ft.Divider(),
+                section_title("Encoding quality (Apple AAC)",
+                              "Settings of the Apple AAC encoder used for the 5 tracks of the stem file.\n"
+                              "Changes apply to files not processed yet."),
+                ft.Row([ft.Text("TVBR level", width=130), info_icon(TIP_TVBR), self.tvbr_slider, self.tvbr_text]),
+                ft.Row([ft.Text("Encoder quality", width=130), info_icon(TIP_QUALITY), self.quality_group]),
+                ft.Divider(),
+                section_title("Cover art", TIP_COVERS),
+                ft.Row([self.covers_switch, info_icon(TIP_COVERS)]),
+                ft.Container(padding=ft.Padding.only(left=24), content=ft.Column(spacing=4, controls=[
+                    self.cover_mode_group,
+                    ft.Row([ft.Container(width=24), info_icon(TIP_CERTAINTY),
+                            self.certainty_slider, self.certainty_text]),
+                ])),
+                ft.Divider(),
+                section_title("Separation", TIP_MODELS),
+                ft.Text("Vocals: Kim Mel-Band RoFormer  ·  Drums / bass / other: BS-RoFormer SW",
+                        color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Divider(),
+                section_title("Encoder status",
+                              "qaac and Apple's AAC encoder (from Apple's iTunes installer) are needed,\n"
+                              f"as well as ffmpeg / ffprobe on the PATH.\nqaac folder: {cs.QAAC_DIR}"),
+                self.tools_text,
+                ft.Row([ft.TextButton("Check again", icon=ft.Icons.REFRESH,
+                                      on_click=lambda e: self.page.run_task(self.check_codecs, False)),
+                        self.install_btn]),
+            ]),
+        )
+
+    def update_tvbr_text(self) -> None:
+        level = bq.TVBR_LEVELS[int(self.tvbr_slider.value)]
+        self.tvbr_text.value = f"TVBR {level}  (~{bq.TVBR_KBPS[level]} kbps)"
+        self.tvbr_slider.label = self.tvbr_text.value
+
+    def on_tvbr_changing(self, e) -> None:
+        self.update_tvbr_text()
+        self.page.update()
+
+    def on_tvbr_changed(self, e) -> None:
+        self.update_tvbr_text()
+        self.settings.tvbr = bq.TVBR_LEVELS[int(self.tvbr_slider.value)]
+        self.settings.save()
+
+    def update_cover_controls(self) -> None:
+        on = bool(self.covers_switch.value)
+        self.cover_mode_group.disabled = not on
+        threshold = on and self.cover_mode_group.value == bq.COVER_MODE_THRESHOLD
+        self.certainty_slider.disabled = not threshold
+        self.certainty_text.color = None if threshold else ft.Colors.ON_SURFACE_VARIANT
+
+    def on_covers_changed(self, e) -> None:
+        self.settings.add_missing_covers = bool(self.covers_switch.value)
+        self.settings.save()
+        self.update_cover_controls()
+        self.page.update()
+
+    def on_cover_mode_changed(self, e) -> None:
+        self.settings.cover_mode = self.cover_mode_group.value
+        self.settings.save()
+        self.update_cover_controls()
+        self.page.update()
+
+    def on_certainty_changing(self, e) -> None:
+        self.certainty_text.value = f"{int(self.certainty_slider.value)}%"
+        self.page.update()
+
+    def on_certainty_changed(self, e) -> None:
+        self.settings.cover_min_certainty = int(self.certainty_slider.value)
+        self.certainty_text.value = f"{self.settings.cover_min_certainty}%"
+        self.settings.save()
+
+    def on_quality_changed(self, e) -> None:
+        self.settings.quality = int(self.quality_group.value)
+        self.settings.save()
+
+    def on_overwrite_changed(self, e) -> None:
+        self.settings.overwrite = self.overwrite_group.value
+        self.settings.save()
+
+    def on_structure_changed(self, e) -> None:
+        self.settings.keep_folder_structure = bool(self.structure_switch.value)
+        self.settings.save()
+
+    def on_output_changed(self, e) -> None:
+        value = (self.output_field.value or "").strip()
+        if value and value != self.settings.output_dir:
+            self.settings.output_dir = value
+            self.settings.save()
+
+    async def on_browse_output(self, e) -> None:
+        path = await self.file_picker.get_directory_path(
+            dialog_title="Output folder for the stem files",
+            initial_directory=existing_folder(self.settings.output_dir))
+        if path:
+            self.output_field.value = path
+            self.on_output_changed(None)
+            self.page.update()
+
+    # --- Encoder check / install ------------------------------------------------------------
+
+    async def check_codecs(self, offer: bool) -> None:
+        self.tools = await asyncio.to_thread(cs.check_tools)
+        t = self.tools
+        lines = [f"ffmpeg / ffprobe: {'found' if t.ffmpeg else 'NOT FOUND on the PATH'}",
+                 f"qaac: {'found' if t.qaac else 'not installed'}",
+                 f"Apple AAC encoder: {'found' if t.apple_codec else 'not installed'}"]
+        if t.qaac:
+            lines.append(t.detail.splitlines()[0])
+        self.tools_text.value = "\n".join(lines)
+        self.install_btn.visible = not (t.qaac and t.apple_codec)
+        self.refresh(force=True)
+        if not t.ffmpeg:
+            self.alert("ffmpeg not found",
+                       "ffmpeg and ffprobe are needed to read the audio files and build the stem files, "
+                       "but they were not found on the PATH. Install ffmpeg (for example with "
+                       "'winget install Gyan.FFmpeg'), then restart the app.")
+        elif offer and not (t.qaac and t.apple_codec):
+            await self.offer_install()
+
+    async def offer_install(self) -> None:
+        t = self.tools
+        missing = []
+        if not t.qaac:
+            missing.append("qaac (about 7 MB, from github.com/nu774/qaac)")
+        if not t.apple_codec:
+            missing.append("Apple's AAC encoder (extracted from Apple's iTunes installer: about 200 MB "
+                           "downloaded from apple.com, 45 MB kept; iTunes itself is not installed)")
+        status = ft.Text("")
+        bar = ft.ProgressBar(value=0, visible=False)
+        install = ft.FilledButton("Install")
+        later = ft.TextButton("Not now")
+        dialog = ft.AlertDialog(
+            modal=True,
+            title=ft.Text("Encoder missing"),
+            content=ft.Column(tight=True, width=520, controls=[
+                ft.Text("The stem files are encoded with Apple's AAC encoder through qaac. Missing:"),
+                *[ft.Text(f"•  {m}") for m in missing],
+                ft.Text(f"Everything goes into {cs.QAAC_DIR}, no admin rights needed.",
+                        size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                bar, status,
+            ]),
+            actions=[later, install],
+        )
+
+        def progress(fraction, message):
+            bar.value = fraction
+            status.value = message
+            self.page.run_task(self._update_async)
+
+        async def do_install(e):
+            install.disabled = later.disabled = True
+            bar.visible = True
+            self.page.update()
+            try:
+                self.tools = await asyncio.to_thread(cs.install_missing, t, progress)
+            except Exception as ex:
+                status.value = f"Installation failed: {ex}"
+                status.color = ft.Colors.ERROR
+                later.disabled = False
+                later.content = "Close"
+                self.page.update()
+                return
+            self.page.pop_dialog()
+            await self.check_codecs(False)
+            self.toast("Encoder installed" if self.tools.ready else
+                       "Installation finished, but the encoder still isn't detected (see Settings)")
+
+        install.on_click = do_install
+        later.on_click = lambda e: self.page.pop_dialog()
+        self.page.show_dialog(dialog)
+
+    async def _update_async(self) -> None:
+        self.page.update()
+
+    # --- Refresh ---------------------------------------------------------------------------
+
+    async def refresh_loop(self) -> None:
+        while not self.closing:
+            await asyncio.sleep(REFRESH_SECONDS)
+            if self.closing:
+                break
+            try:
+                self.refresh()
+            except Exception as ex:  # never let the refresh loop die
+                print("refresh error:", ex)
+
+    def refresh(self, force: bool = False) -> None:
+        version, items = self.store.snapshot()
+        if version == self.shown_version and not force:
+            return
+        self.shown_version = version
+
+        rows = []
+        for item in items:
+            row = self.rows.get(item.id)
+            if row is None:
+                row = self.rows[item.id] = QueueRow(self, item)
+            else:
+                row.set(item)
+            rows.append(row.control)
+        present = {i.id for i in items}
+        for item_id in [k for k in self.rows if k not in present]:
+            del self.rows[item_id]
+        if [id(c) for c in self.list_view.controls] != [id(c) for c in rows]:
+            self.list_view.controls = rows
+        self.empty_hint.visible = not items
+
+        counts = {s: 0 for s in STATUS_ICONS}
+        for item in items:
+            counts[item.status] += 1
+        total = len(items)
+        finished = counts[bq.DONE] + counts[bq.SKIPPED] + counts[bq.FAILED]
+        current = next((i for i in items if i.status == bq.PROCESSING), None)
+        self.overall.value = (finished + (current.progress if current else 0)) / total if total else 0
+        parts = [f"{total} file(s)", f"{counts[bq.DONE]} done"]
+        if counts[bq.SKIPPED]:
+            parts.append(f"{counts[bq.SKIPPED]} skipped")
+        if counts[bq.FAILED]:
+            parts.append(f"{counts[bq.FAILED]} failed")
+        parts.append(f"{counts[bq.PENDING]} waiting")
+        running, paused_mid_file = self.worker.running, current is not None and not self.worker.running
+        state = "Running" if running else ("Paused" if paused_mid_file or counts[bq.PENDING] else "Idle")
+        self.summary.value = f"{state}  ·  " + "  ·  ".join(parts)
+        if self.worker.loading:
+            self.current.value = "Loading PyTorch and the separation models..."
+        elif current:
+            self.current.value = f"{current.name}  —  {current.message}  ({current.progress:.0%})"
+        else:
+            self.current.value = ""
+
+        ready = self.tools is not None and self.tools.ready
+        if running:
+            self.start_btn.content, self.start_btn.icon = "Pause", ft.Icons.PAUSE
+            self.start_btn.tooltip = "Pause now; the file in progress resumes where it stopped"
+        else:
+            self.start_btn.content = "Resume" if paused_mid_file else "Start"
+            self.start_btn.icon = ft.Icons.PLAY_ARROW
+            self.start_btn.tooltip = ("Process the queue" if ready else
+                                      "The encoder is missing or still being checked (see Settings)")
+        self.start_btn.disabled = not running and (not ready or not (counts[bq.PENDING] or paused_mid_file))
+        self.retry_btn.disabled = not counts[bq.FAILED]
+        self.clear_btn.disabled = not (counts[bq.DONE] or counts[bq.SKIPPED])
+
+        lines = list(self.worker.log_lines)
+        if len(lines) != self.shown_log or (lines and self.log_view.controls
+                                            and self.log_view.controls[-1].value != lines[-1]):
+            self.log_view.controls = [ft.Text(line, size=11, font_family="Consolas", selectable=True)
+                                      for line in lines[-200:]]
+            self.shown_log = len(lines)
+        self.page.update()
+
+    # --- Misc ----------------------------------------------------------------------------------
+
+    def toast(self, message: str) -> None:
+        self.page.show_dialog(ft.SnackBar(ft.Text(message)))
+
+    def alert(self, title: str, message: str) -> None:
+        self.page.show_dialog(ft.AlertDialog(
+            title=ft.Text(title), content=ft.Text(message),
+            actions=[ft.TextButton("OK", on_click=lambda e: self.page.pop_dialog())]))
+
+    async def on_window_event(self, e) -> None:
+        if e.type == ft.WindowEventType.CLOSE:
+            # The queue is saved after every change; the file in progress (if any) is
+            # marked "processing" and goes back to "pending" at the next launch.
+            self.closing = True
+            self.settings.save()
+            self.store.save()
+            await self.page.window.destroy()
+            # Don't wait for the worker thread (it may be in the middle of a GPU pass)
+            os._exit(0)
+
+
+def main(page: ft.Page) -> None:
+    StemsApp(page)
+
+
+if __name__ == "__main__":
+    ft.run(main)

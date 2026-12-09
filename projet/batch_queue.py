@@ -86,6 +86,16 @@ def _save_json(path: Path, data) -> None:
     os.replace(tmp, path)
 
 
+def audio_duration(path: str | Path) -> float:
+    """Length of an audio file in seconds (0 if it can't be read). Reads the header only."""
+    try:
+        from mutagen import File as MutagenFile  # light import, no torch
+        audio = MutagenFile(path)
+        return float(audio.info.length) if audio is not None and audio.info else 0.0
+    except Exception:
+        return 0.0
+
+
 def _load_json(path: Path):
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -105,6 +115,9 @@ class Settings:
     add_missing_covers: bool = True
     cover_mode: str = COVER_MODE_EXACT
     cover_min_certainty: int = 90  # %, used with COVER_MODE_THRESHOLD
+    # Measured speed of this PC: seconds of processing per second of audio (0 = not measured
+    # yet). Updated after every file; used to estimate the time left.
+    seconds_per_audio_second: float = 0.0
 
     @classmethod
     def load(cls) -> Settings:
@@ -160,6 +173,7 @@ class QueueItem:
     cover_certainty: int = 0  # %, online results
     cover_match: str = ""  # "Artist – Title (source)" of the online result
     cover_thumb: str = ""  # path of a small PNG of the cover (embedded or found)
+    duration: float = 0.0  # length of the audio, seconds (0 = unknown)
 
     @property
     def name(self) -> str:
@@ -219,11 +233,25 @@ class QueueStore:
                     rel_out = rel.with_name(f"{file.stem} ({file.suffix[1:].lower()}).stem.mp4")
                 taken.add(str(rel_out).lower())
                 queued.add(os.path.normcase(str(file)))
-                self.items.append(QueueItem(source=str(file), rel_out=str(rel_out)))
+                self.items.append(QueueItem(source=str(file), rel_out=str(rel_out),
+                                            duration=audio_duration(file)))
                 added += 1
             if added:
                 self.save()
         return added
+
+    def fill_missing_durations(self) -> None:
+        """Read the length of items queued before durations were recorded."""
+        with self.lock:
+            missing = [(i.id, i.source) for i in self.items if not i.duration and i.status == PENDING]
+        if not missing:
+            return
+        durations = {item_id: audio_duration(source) for item_id, source in missing}
+        with self.lock:
+            for item in self.items:
+                if durations.get(item.id):
+                    item.duration = durations[item.id]
+            self.save()
 
     def next_pending(self) -> QueueItem | None:
         with self.lock:
@@ -250,6 +278,9 @@ class QueueStore:
 
     def remove(self, item_id: str) -> None:
         self._drop(lambda i: i.id != item_id)
+
+    def clear_all(self) -> None:
+        self._drop(lambda i: False)
 
     def clear_finished(self) -> None:
         self._drop(lambda i: i.status not in (DONE, SKIPPED))
@@ -289,6 +320,8 @@ class BatchWorker:
         self.current_id: str | None = None
         self.current_step = ""
         self.loading = False  # True while the models / torch are being imported
+        self.finished_runs = 0  # +1 each time the queue runs out of pending files
+        self.current_started = 0.0  # time.time() when the separation of the current file began
         self._running = threading.Event()
         self._cancel_id: str | None = None
         self._thread: threading.Thread | None = None
@@ -337,6 +370,7 @@ class BatchWorker:
                 self.log("Queue finished")
                 if self._mts is not None:
                     self._mts.free_models()
+                self.finished_runs += 1
                 self.store.touch()
                 continue
             self._process(item)
@@ -378,6 +412,7 @@ class BatchWorker:
             mts = self._import_pipeline()
             self._checkpoint()
             self.log(f"Processing {item.name}")
+            self.current_started = started = time.time()  # after the cover search and torch import
 
             def progress(fraction: float, message: str) -> None:
                 self.current_step = message
@@ -388,6 +423,7 @@ class BatchWorker:
                                    progress=progress, log=lambda line: self.log(f"  {line.strip()}"),
                                    fallback_cover=cover)
             seconds = time.time() - t0
+            self._record_speed(item, time.time() - started, settings)
             self.store.update(item.id, status=DONE, progress=1.0, seconds=seconds,
                               message=f"Done in {seconds:.0f} s ({reason})")
         except Cancelled:
@@ -402,7 +438,21 @@ class BatchWorker:
             self.log(traceback.format_exc().strip().splitlines()[-1])
         finally:
             self.current_id, self._cancel_id, self.current_step = None, None, ""
+            self.current_started = 0.0
             self.store.touch()
+
+    def _record_speed(self, item: QueueItem, seconds: float, settings: Settings) -> None:
+        """Update the measured speed (moving average, so a new graphics card is learnt quickly)."""
+        duration = item.duration or audio_duration(item.source)
+        if duration < 10 or seconds <= 0:
+            return  # too short to be meaningful
+        ratio = seconds / duration
+        old = settings.seconds_per_audio_second
+        settings.seconds_per_audio_second = round(ratio if old <= 0 else 0.6 * old + 0.4 * ratio, 4)
+        try:
+            settings.save()
+        except OSError:  # e.g. saved at the same moment by the UI: kept in memory, saved later
+            pass
 
     def _cover(self, item: QueueItem, settings: Settings) -> bytes | None:
         """Look at the source's cover art; returns a cover to add to the stem file, or None.

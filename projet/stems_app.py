@@ -13,6 +13,7 @@ import asyncio
 import os
 import subprocess
 import sys
+import time
 import webbrowser
 from pathlib import Path
 
@@ -44,6 +45,7 @@ import batch_queue as bq  # noqa: E402
 import codec_setup as cs  # noqa: E402
 
 REFRESH_SECONDS = 0.3
+SHUTDOWN_DELAY = 60  # seconds of countdown before shutting the PC down
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 LOGO = ASSETS / "logo_wordmark.png"  # transparent background, made by assets/make_logo.py
@@ -160,10 +162,21 @@ TIP_COVER_THRESHOLD = ("Also add covers whose match is less certain, down to the
 TIP_CERTAINTY = ("Minimum certainty for a cover found online to be added.\n"
                  "Covers below it are shown in the queue as 'ignored' but not added.\n"
                  "Applies to files not processed yet.")
+TIP_SHUTDOWN = ("When the last file of the queue is processed, shut down the PC\n"
+                f"(after a {SHUTDOWN_DELAY}-second countdown you can cancel).\n"
+                "Applies to this session only: the switch is off at every launch.")
 TIP_MODELS = ("The separation models are fixed:\n"
               "  Vocals: Kim's Mel-Band RoFormer\n"
               "  Drums / bass / other: BS-RoFormer SW (guitar and piano merged into other)\n"
               "The 4 stems add up exactly to the original before encoding.")
+
+
+def format_duration(seconds: float) -> str:
+    """'less than a minute', '12 min', '1 h 05 min'."""
+    if seconds < 60:
+        return "less than a minute"
+    minutes = round(seconds / 60)
+    return f"{minutes} min" if minutes < 60 else f"{minutes // 60} h {minutes % 60:02d} min"
 
 
 def existing_folder(path: str) -> str | None:
@@ -297,6 +310,8 @@ class StemsApp:
         self.shown_version = -1
         self.shown_log = 0
         self.closing = False
+        self.seen_finished_runs = self.worker.finished_runs
+        self.shutdown_cancelled = False
         self.file_picker = ft.FilePicker()
 
         page.title = bq.APP_NAME
@@ -331,6 +346,7 @@ class StemsApp:
         self.refresh(force=True)
         page.run_task(self.refresh_loop)
         page.run_task(self.check_codecs, True)
+        page.run_task(asyncio.to_thread, self.store.fill_missing_durations)
 
     def build_logo(self) -> ft.Control:
         if LOGO.exists():
@@ -370,7 +386,12 @@ class StemsApp:
         self.clear_btn = ft.TextButton("Clear finished", icon=ft.Icons.CLEANING_SERVICES,
                                        on_click=self.on_clear,
                                        tooltip="Remove the done and skipped files from the list")
-        self.summary = ft.Text()
+        self.clear_all_btn = ft.TextButton("Clear queue", icon=ft.Icons.DELETE_SWEEP, on_click=self.on_clear_all,
+                                           tooltip="Remove every file from the queue (asks first).\n"
+                                                   "Stem files already made are kept.")
+        self.summary = ft.Text(expand=True)
+        self.shutdown_switch = ft.Switch(label="Shut down the PC when the queue is finished", value=False,
+                                         tooltip=TIP_SHUTDOWN)
         self.current = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT, no_wrap=True,
                                overflow=ft.TextOverflow.ELLIPSIS)
         self.overall = ft.ProgressBar(value=0)
@@ -385,8 +406,9 @@ class StemsApp:
             padding=16,
             content=ft.Column(expand=True, controls=[
                 ft.Row([self.add_folder_btn, self.add_files_btn, ft.Container(width=16),
-                        self.start_btn, ft.Container(expand=True), self.retry_btn, self.clear_btn]),
-                self.summary,
+                        self.start_btn, ft.Container(expand=True), self.retry_btn, self.clear_btn,
+                        self.clear_all_btn]),
+                ft.Row([self.summary, self.shutdown_switch]),
                 self.overall,
                 self.current,
                 ft.Container(ft.Stack([self.list_view, self.empty_hint], expand=True), expand=True,
@@ -425,6 +447,34 @@ class StemsApp:
 
     def on_clear(self, e) -> None:
         self.store.clear_finished()
+
+    def on_clear_all(self, e) -> None:
+        _, items = self.store.snapshot()
+        if not items:
+            return
+        busy = any(i.status == bq.PROCESSING for i in items)
+        text = f"Remove all {len(items)} file(s) from the queue?"
+        if busy:
+            text += "\nThe file being processed is cancelled and processing stops."
+        text += "\nStem files already made are kept; your music files are not touched."
+
+        def confirm(e):
+            self.page.pop_dialog()
+            # Pause first: a worker that finds the queue empty would report it "finished"
+            # (and could trigger the shutdown switch).
+            self.worker.pause()
+            if self.worker.current_id:
+                self.worker.cancel(self.worker.current_id)
+            self.store.clear_all()
+            self.worker.log("Queue cleared")
+
+        self.page.show_dialog(ft.AlertDialog(
+            modal=True,
+            title=ft.Text("Clear the queue"),
+            content=ft.Text(text),
+            actions=[ft.TextButton("Cancel", on_click=lambda e: self.page.pop_dialog()),
+                     ft.FilledButton("Clear queue", icon=ft.Icons.DELETE_SWEEP, on_click=confirm)],
+        ))
 
     def show_cover(self, item: bq.QueueItem) -> None:
         """Window with the cover art at 500 x 500."""
@@ -468,6 +518,62 @@ class StemsApp:
             os.startfile(path.parent)
         else:
             self.toast(f"Not found: {path}")
+
+    # --- Shutdown when the queue is finished ---------------------------------------------
+
+    def check_queue_finished(self) -> None:
+        """Called by refresh(): starts the shutdown countdown if the queue just ran out."""
+        runs = self.worker.finished_runs
+        if runs == self.seen_finished_runs:
+            return
+        self.seen_finished_runs = runs
+        if self.shutdown_switch.value:
+            self.shutdown_switch.value = False  # one shutdown per request
+            self.page.run_task(self.shutdown_countdown)
+
+    async def shutdown_countdown(self) -> None:
+        self.shutdown_cancelled = False
+        text = ft.Text()
+        bar = ft.ProgressBar(value=1)
+
+        def cancel(e):
+            self.shutdown_cancelled = True
+            self.page.pop_dialog()
+            self.worker.log("Shutdown cancelled")
+
+        async def now(e):
+            self.shutdown_cancelled = True  # stops the countdown loop
+            self.page.pop_dialog()
+            await self.shut_down()
+
+        self.page.show_dialog(ft.AlertDialog(
+            modal=True,
+            title=ft.Text("Queue finished"),
+            content=ft.Column(tight=True, width=420, controls=[text, bar]),
+            actions=[ft.TextButton("Cancel", on_click=cancel),
+                     ft.FilledButton("Shut down now", icon=ft.Icons.POWER_SETTINGS_NEW, on_click=now)],
+        ))
+        for left in range(SHUTDOWN_DELAY, 0, -1):
+            if self.shutdown_cancelled or self.closing:
+                return
+            text.value = f"The PC will shut down in {left} s."
+            bar.value = left / SHUTDOWN_DELAY
+            self.page.update()
+            await asyncio.sleep(1)
+        if not self.shutdown_cancelled and not self.closing:
+            self.page.pop_dialog()
+            await self.shut_down()
+
+    async def shut_down(self) -> None:
+        """Save everything, then ask Windows to shut down (programs get the usual chance to close)."""
+        self.worker.log("Shutting down the PC")
+        self.settings.save()
+        self.store.save()
+        try:
+            subprocess.run(["shutdown", "/s", "/t", "0"], check=True,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except (OSError, subprocess.CalledProcessError) as ex:
+            self.alert("Shutdown failed", f"Windows refused to shut down: {ex}")
 
     def remove_item(self, item_id: str) -> None:
         self.worker.cancel(item_id)
@@ -743,16 +849,17 @@ class StemsApp:
         for item in items:
             counts[item.status] += 1
         total = len(items)
-        finished = counts[bq.DONE] + counts[bq.SKIPPED] + counts[bq.FAILED]
         current = next((i for i in items if i.status == bq.PROCESSING), None)
-        self.overall.value = (finished + (current.progress if current else 0)) / total if total else 0
+        running, paused_mid_file = self.worker.running, current is not None and not self.worker.running
+        self.overall.value, time_left = self.estimate(items, current, running)
         parts = [f"{total} file(s)", f"{counts[bq.DONE]} done"]
         if counts[bq.SKIPPED]:
             parts.append(f"{counts[bq.SKIPPED]} skipped")
         if counts[bq.FAILED]:
             parts.append(f"{counts[bq.FAILED]} failed")
         parts.append(f"{counts[bq.PENDING]} waiting")
-        running, paused_mid_file = self.worker.running, current is not None and not self.worker.running
+        if time_left:
+            parts.append(time_left)
         state = "Running" if running else ("Paused" if paused_mid_file or counts[bq.PENDING] else "Idle")
         self.summary.value = f"{state}  ·  " + "  ·  ".join(parts)
         if self.worker.loading:
@@ -774,6 +881,7 @@ class StemsApp:
         self.start_btn.disabled = not running and (not ready or not (counts[bq.PENDING] or paused_mid_file))
         self.retry_btn.disabled = not counts[bq.FAILED]
         self.clear_btn.disabled = not (counts[bq.DONE] or counts[bq.SKIPPED])
+        self.clear_all_btn.disabled = not items
 
         lines = list(self.worker.log_lines)
         if len(lines) != self.shown_log or (lines and self.log_view.controls
@@ -781,7 +889,48 @@ class StemsApp:
             self.log_view.controls = [ft.Text(line, size=11, font_family="Consolas", selectable=True)
                                       for line in lines[-200:]]
             self.shown_log = len(lines)
+        self.check_queue_finished()
         self.page.update()
+
+    def estimate(self, items: list[bq.QueueItem], current: bq.QueueItem | None,
+                 running: bool) -> tuple[float, str]:
+        """(overall progress 0..1, text of the time left).
+
+        Both are weighted by the length of the tracks: processing time is roughly
+        proportional to it. The speed of this PC is measured on the files processed.
+        """
+        known = [i.duration for i in items if i.duration > 0]
+        average = sum(known) / len(known) if known else 240.0  # files whose length is unknown
+
+        def length(item: bq.QueueItem) -> float:
+            return item.duration or average
+
+        total = sum(length(i) for i in items)
+        if not total:
+            return 0.0, ""
+        current_done = length(current) * current.progress if current else 0.0
+        done = sum(length(i) for i in items if i.status in bq.FINISHED) + current_done
+        left = sum(length(i) for i in items if i.status == bq.PENDING) + (
+            length(current) - current_done if current else 0.0)
+        if left <= 0:
+            return done / total, ""
+
+        ratio = self.settings.seconds_per_audio_second
+        started = self.worker.current_started
+        if ratio <= 0 and running and current and started and current.progress > 0.05:
+            ratio = (time.time() - started) / current_done  # first file ever: measure it live
+        if ratio <= 0:
+            return done / total, "estimating the time left..." if running else ""
+        seconds = left * ratio
+        amount = format_duration(seconds)
+        if seconds >= 60:
+            amount = "about " + amount
+        if running:
+            finish = time.strftime("%H:%M", time.localtime(time.time() + seconds))
+            text = f"{amount} left (done around {finish})"
+        else:
+            text = f"{amount} of processing"
+        return done / total, text
 
     # --- Misc ----------------------------------------------------------------------------------
 

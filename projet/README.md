@@ -79,3 +79,32 @@ In the package, the app's console output goes to `%APPDATA%\DustItOff\app.log`.
 Requirements on the build machine: `uv`, ffmpeg on the PATH, Inno Setup 6
 (`%LOCALAPPDATA%\Programs\Inno Setup 6` or Program Files).
 Licence to check before distributing: the ffmpeg build is GPL (gyan.dev full build).
+
+## macOS package (`packaging/build_macos.sh`, Apple Silicon only)
+PyTorch has no Intel Mac build since 2.3, so the Mac version needs an M1 or later.
+Differences with Windows, all chosen at run time from the OS (the Windows code paths are unchanged):
+
+- **Encoder:** macOS has Apple's AAC encoder built in, so qaac and iTunes aren't needed:
+  `make_traktor_stems.py` uses `CODEC = "apple_aac"` (`/usr/bin/afconvert`, same TVBR / quality
+  settings) and removes the encoder delay like qaac's `--no-delay` (960 samples prepended, the first
+  3 AAC frames dropped). `packaging/macos/check_apple_aac.py` checks the alignment on a Mac.
+- **Separation device:** the Apple GPU (`mps`) when available, with `PYTORCH_ENABLE_MPS_FALLBACK=1`.
+- **Folders:** settings and queue in `~/Library/Application Support/DustItOff`, log of the packaged
+  app in `~/Library/Logs/DustItOff/app.log`, models in splifft's cache.
+- "Show in Finder", and "Shut down the Mac" through System Events (macOS asks once for permission).
+- **Dependencies:** `pyproject.toml` takes PyTorch from the CUDA index everywhere except macOS,
+  where it comes from PyPI.
+
+`bash packaging/build_macos.sh` builds `dist/Dust It Off.app` (PyInstaller,
+`packaging/dust_it_off_macos.spec`) and `dist/DustItOff-<version>-macos-arm64.dmg`.
+ffmpeg / ffprobe are bundled from `FFMPEG_DIR` (or the PATH): use static builds
+(for example from ffmpeg.martin-riedl.de), a Homebrew ffmpeg depends on its dylibs.
+Without `MACOS_SIGN_IDENTITY` the app is signed ad hoc: it runs, but on another Mac it has to be
+opened once with right-click > Open (or allowed in System Settings > Privacy & Security).
+With a Developer ID certificate (Apple Developer Program) the script signs with the hardened runtime
+(`packaging/macos/entitlements.plist`), and notarizes the .dmg when `NOTARY_PROFILE` or
+`APPLE_ID` / `APPLE_TEAM_ID` / `APPLE_APP_PASSWORD` are set.
+
+The GitHub workflow `.github/workflows/macos.yml` does all of this on a macOS runner (manually, on
+pull requests that change `projet/`, and on `v*` tags) and keeps the .dmg as an artifact; signing
+uses the repository secrets listed at the top of the workflow.

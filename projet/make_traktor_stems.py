@@ -27,14 +27,21 @@ import sys
 import tempfile
 import time
 import types
+import wave
 from collections.abc import Callable
 from pathlib import Path
 
-import numpy as np
-import torch
-import torchaudio.functional as AF
-from mutagen import File as MutagenFile
-from mutagen.mp4 import MP4, MP4Cover, MP4FreeForm
+MACOS = sys.platform == "darwin"
+if MACOS:
+    # Run the few operations the Apple GPU (mps) lacks on the CPU instead of failing.
+    # Must be set before torch is imported.
+    os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
+
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
+import torchaudio.functional as AF  # noqa: E402
+from mutagen import File as MutagenFile  # noqa: E402
+from mutagen.mp4 import MP4, MP4Cover, MP4FreeForm  # noqa: E402
 
 
 def _stub_torchcodec() -> None:
@@ -67,12 +74,20 @@ INSTRUMENTAL_MODEL_ID = "bs_roformer-fruit-sw"  # bass, drums, other, vocals, gu
 # Overlap between processing chunks: higher = fewer artifacts at chunk joins, slower
 # (splifft default is 0.5).
 OVERLAP_RATIO = 0.75
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+if torch.cuda.is_available():
+    DEVICE = "cuda"
+elif MACOS and torch.backends.mps.is_available():
+    DEVICE = "mps"  # Apple Silicon GPU
+else:
+    DEVICE = "cpu"
 # Audio codec of the 5 tracks:
 #   "qaac"       Apple AAC via qaac (Traktor 4 on Windows only loads AAC stems)
+#   "apple_aac"  Apple AAC via macOS's own encoder (afconvert), same settings as qaac (macOS only)
 #   "ffmpeg_aac" ffmpeg's built-in AAC encoder, 320 kbps
 #   "alac24" / "alac16"  lossless ALAC (NOT loaded by Traktor 4 on Windows)
-CODEC = "qaac"
+CODEC = "apple_aac" if MACOS else "qaac"
+APPLE_AAC_CODECS = ("qaac", "apple_aac")  # both take QAAC_ARGS-style settings
+AFCONVERT_EXE = "/usr/bin/afconvert"  # ships with macOS
 QAAC_EXE = Path.home() / "AppData" / "Local" / "Programs" / "qaac" / "qaac64.exe"
 # Apple AAC settings: "--tvbr 127" (true VBR, max quality; goes above 320 kbps where the
 # music needs it) or "--cbr 320" (what NUO-STEMS uses). Both load in Traktor 4.
@@ -171,11 +186,17 @@ def _console_chunk(model_id: str) -> Callable[[int, int], None]:
     return show
 
 
+def _empty_gpu_cache() -> None:
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    elif DEVICE == "mps":
+        torch.mps.empty_cache()
+
+
 def free_models() -> None:
     """Release the models kept by KEEP_MODELS_LOADED."""
     _engines.clear()
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()
+    _empty_gpu_cache()
 
 
 def run_model(model_id: str, audio: torch.Tensor,
@@ -207,8 +228,7 @@ def run_model(model_id: str, audio: torch.Tensor,
             _engines[model_id] = engine
         else:
             del engine
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
+            _empty_gpu_cache()
     assert result is not None
     return {name: stem.float().cpu()[..., :length] for name, stem in result.outputs.items()}
 
@@ -296,12 +316,72 @@ def to_int24(master: torch.Tensor, stems: torch.Tensor) -> tuple[np.ndarray, np.
     return master_i, stems_i, gain
 
 
+# --- Apple AAC with macOS's encoder (afconvert) ------------------------------
+# Apple's AAC-LC encoder starts its output with 2112 samples of priming. Like qaac's
+# --no-delay, 960 samples are prepended so that the delay is exactly 3 frames
+# (3 x 1024 = 960 + 2112), and those 3 frames are dropped: the stems start on the
+# original's first sample without relying on an edit list (Traktor ignores them).
+AAC_FRAME = 1024
+APPLE_AAC_PRIMING = 2112
+NO_DELAY_PAD = 3 * AAC_FRAME - APPLE_AAC_PRIMING  # 960
+# qaac --quality 0..2 -> Apple's codec quality (kAudioConverterQuality Low / Medium / Max)
+APPLE_QUALITY = {0: 32, 1: 64, 2: 127}
+
+
+def afconvert_args(qaac_args: list[str]) -> list[str]:
+    """afconvert options equivalent to qaac's --tvbr / --cvbr / --cbr / --abr and --quality."""
+    def value(flag: str) -> int | None:
+        return int(qaac_args[qaac_args.index(flag) + 1]) if flag in qaac_args else None
+
+    quality = value("--quality")
+    args = ["-q", str(APPLE_QUALITY.get(2 if quality is None else quality, 127))]
+    if (tvbr := value("--tvbr")) is not None:
+        return [*args, "-s", "3", "-u", "vbrq", str(tvbr)]  # 3 = true VBR
+    strategies = {"--cbr": "0", "--abr": "1", "--cvbr": "2"}
+    for flag, strategy in strategies.items():
+        if (kbps := value(flag)) is not None:
+            return [*args, "-s", strategy, "-b", str(kbps * 1000)]
+    raise ValueError(f"unsupported encoder settings for afconvert: {qaac_args}")
+
+
+def _drop_adts_frames(data: bytes, count: int) -> bytes:
+    """The ADTS stream without its first `count` frames."""
+    pos = 0
+    for _ in range(count):
+        if data[pos] != 0xFF or data[pos + 1] & 0xF0 != 0xF0:
+            raise ValueError("afconvert output is not an ADTS stream")
+        pos += ((data[pos + 3] & 0x03) << 11) | (data[pos + 4] << 3) | (data[pos + 5] >> 5)
+    return data[pos:]
+
+
+def encode_apple_aac(track: np.ndarray, sample_rate: int, out_aac: Path, qaac_args: list[str]) -> None:
+    """Encode one int24 track (2, samples) to an ADTS .aac file with macOS's AAC encoder."""
+    wav = out_aac.with_suffix(".wav")
+    no_delay = "--no-delay" in qaac_args
+    if no_delay:
+        track = np.concatenate([np.zeros((2, NO_DELAY_PAD), dtype=track.dtype), track], axis=1)
+    samples = track.T.astype("<i4").tobytes()
+    # 24-bit little-endian PCM: the low 3 bytes of each int32
+    pcm = np.frombuffer(samples, dtype=np.uint8).reshape(-1, 4)[:, :3].tobytes()
+    with wave.open(str(wav), "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(3)
+        w.setframerate(sample_rate)
+        w.writeframes(pcm)
+    subprocess.run([AFCONVERT_EXE, "-f", "adts", "-d", "aac", *afconvert_args(qaac_args), str(wav), str(out_aac)],
+                   check=True, capture_output=True)
+    wav.unlink()
+    if no_delay:
+        out_aac.write_bytes(_drop_adts_frames(out_aac.read_bytes(), 3))
+
+
 def encode_stem_file(tracks: list[np.ndarray], sample_rate: int, out_path: Path,
                      codec: str = CODEC, qaac_args: list[str] | None = None,
                      on_track: Callable[[int, int], None] | None = None) -> None:
     """Encode 5 int24 tracks (2, samples) into one MP4: master, then the 4 stems.
 
-    codec: "qaac" (Apple AAC, encoded track by track then muxed), "ffmpeg_aac",
+    codec: "qaac" (Apple AAC, encoded track by track then muxed), "apple_aac" (the same
+    with macOS's encoder), "ffmpeg_aac",
     "alac24" or "alac16" (tracks rounded to 16 bits).
     on_track(done, total) is called before each track and once all are prepared.
     """
@@ -319,6 +399,11 @@ def encode_stem_file(tracks: list[np.ndarray], sample_rate: int, out_path: Path,
                 # 24-bit values in the top bits of 32-bit words (exact)
                 samples = (track.T.astype(np.int32) << 8).astype("<i4")
                 fmt = "s32le"
+            if codec == "apple_aac":
+                aac = Path(tmp) / f"{i}.aac"
+                encode_apple_aac(track, sample_rate, aac, qaac_args)
+                cmd += ["-i", str(aac)]
+                continue
             samples.tofile(raw)
             if codec == "qaac":
                 m4a = Path(tmp) / f"{i}.m4a"
@@ -338,6 +423,7 @@ def encode_stem_file(tracks: list[np.ndarray], sample_rate: int, out_path: Path,
             cmd += ["-map", f"{i}:a"]
         cmd += {
             "qaac": ["-c:a", "copy"],
+            "apple_aac": ["-c:a", "copy"],
             "ffmpeg_aac": ["-c:a", "aac", "-b:a", "320k"],
             "alac24": ["-c:a", "alac", "-sample_fmt", "s32p"],
             "alac16": ["-c:a", "alac", "-sample_fmt", "s16p"],
@@ -690,7 +776,7 @@ def make_traktor_stems(original: Path, out_path: Path | None = None,
     stems = distribute_residual(mix, stems)
 
     step(0.92, "Encoding")
-    log(f"5. Encoding stem file ({CODEC} {' '.join(qaac_args) if CODEC == 'qaac' else ''}) {out_path}")
+    log(f"5. Encoding stem file ({CODEC} {' '.join(qaac_args) if CODEC in APPLE_AAC_CODECS else ''}) {out_path}")
     master_i, stems_i, gain = to_int24(mix, stems)
     if gain < 1.0:
         log(f"   Warning: a track exceeds full scale, all tracks lowered by "
@@ -712,7 +798,7 @@ def make_traktor_stems(original: Path, out_path: Path | None = None,
         if not pictures and fallback_cover:
             mime = "image/png" if fallback_cover[:8] == b"\x89PNG\r\n\x1a\n" else "image/jpeg"
             pictures = [(fallback_cover, mime, 3)]
-        encoding = {"codec": CODEC, "qaac_args": qaac_args if CODEC == "qaac" else []}
+        encoding = {"codec": CODEC, "qaac_args": qaac_args if CODEC in APPLE_AAC_CODECS else []}
         for warning in write_mp4_tags(partial, tags, pictures,
                                       {ENCODING_TAG: json.dumps(encoding)}):
             log(f"   Warning: {warning}")

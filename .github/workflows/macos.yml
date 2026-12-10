@@ -1,0 +1,103 @@
+# Builds the macOS package of Dust It Off! (Apple Silicon) on a GitHub macOS runner:
+# checks the macOS AAC encoding, then makes dist/DustItOff-<v>-macos-arm64.dmg
+# (packaging/build_macos.sh), kept as a workflow artifact.
+# The Windows package is still built locally with packaging/build.ps1.
+#
+# Signing and notarization are used when these repository secrets exist (otherwise the app
+# is signed ad hoc, and macOS asks to confirm it at the first launch):
+#   MACOS_CERTIFICATE_P12       base64 of the "Developer ID Application" certificate (.p12)
+#   MACOS_CERTIFICATE_PASSWORD  its password
+#   MACOS_SIGN_IDENTITY         e.g. "Developer ID Application: Name (TEAMID)"
+#   APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD   for notarytool (app-specific password)
+name: macOS package
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["projet/**", ".github/workflows/macos.yml"]
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15  # Apple Silicon
+    timeout-minutes: 90
+    env:
+      HAS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE_P12 != '' }}
+    defaults:
+      run:
+        working-directory: projet
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Static ffmpeg / ffprobe (arm64)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ffmpeg"
+          cd "$RUNNER_TEMP/ffmpeg"
+          for tool in ffmpeg ffprobe; do
+            curl -fsSL -o "$tool.zip" "https://ffmpeg.martin-riedl.de/redirect/latest/macos/arm64/release/$tool.zip"
+            unzip -o -q "$tool.zip" && rm "$tool.zip"
+            chmod +x "$tool"
+          done
+          ./ffmpeg -hide_banner -version | head -1
+          otool -L ffmpeg
+          echo "FFMPEG_DIR=$RUNNER_TEMP/ffmpeg" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/ffmpeg" >> "$GITHUB_PATH"
+
+      - name: Dependencies
+        run: |
+          uv sync --group build
+          git diff --stat uv.lock
+
+      - name: Lock file (with the macOS PyTorch)
+        uses: actions/upload-artifact@v4
+        with:
+          name: uv-lock
+          path: projet/uv.lock
+
+      - name: Check the macOS AAC encoding (alignment with the source)
+        run: uv run python packaging/macos/check_apple_aac.py
+
+      - name: Signing certificate
+        if: env.HAS_CERTIFICATE == 'true'
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/build.keychain-db"
+          echo "$MACOS_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p ci "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p ci "$keychain"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci "$keychain"
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+
+      - name: Build the app and the disk image
+        env:
+          MACOS_SIGN_IDENTITY: ${{ env.HAS_CERTIFICATE == 'true' && secrets.MACOS_SIGN_IDENTITY || '' }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          bash packaging/build_macos.sh
+          du -sh "dist/Dust It Off.app" dist/*.dmg
+
+      - name: Smoke test (the packaged app starts; its log is shown)
+        continue-on-error: true
+        run: |
+          "dist/Dust It Off.app/Contents/MacOS/DustItOff" >/dev/null 2>&1 & pid=$!
+          sleep 20; kill $pid 2>/dev/null || true
+          tail -n 30 ~/Library/Logs/DustItOff/app.log || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DustItOff-macos-arm64
+          path: projet/dist/*.dmg
+          retention-days: 14
+          compression-level: 0

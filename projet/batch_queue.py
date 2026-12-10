@@ -115,6 +115,8 @@ class Settings:
     add_missing_covers: bool = True
     cover_mode: str = COVER_MODE_EXACT
     cover_min_certainty: int = 90  # %, used with COVER_MODE_THRESHOLD
+    # Show the covers found online and let the user choose before any separation starts
+    cover_report: bool = True
     # Measured speed of this PC: seconds of processing per second of audio (0 = not measured
     # yet). Updated after every file; used to estimate the time left.
     seconds_per_audio_second: float = 0.0
@@ -174,6 +176,8 @@ class QueueItem:
     cover_match: str = ""  # "Artist – Title (source)" of the online result
     cover_thumb: str = ""  # path of a small PNG of the cover (embedded or found)
     duration: float = 0.0  # length of the audio, seconds (0 = unknown)
+    cover_found: str = ""  # file with the cover found online (full size), kept while queued
+    cover_decided: bool = False  # the user chose to add it or not in the cover report
 
     @property
     def name(self) -> str:
@@ -275,6 +279,8 @@ class QueueStore:
             if item.cover_thumb:
                 Path(item.cover_thumb).unlink(missing_ok=True)
                 large_cover_path(item.cover_thumb).unlink(missing_ok=True)
+            if item.cover_found:
+                Path(item.cover_found).unlink(missing_ok=True)
 
     def remove(self, item_id: str) -> None:
         self._drop(lambda i: i.id != item_id)
@@ -291,6 +297,12 @@ class QueueStore:
                 if item.status == FAILED:
                     item.status, item.message, item.progress = PENDING, "", 0.0
             self.save()
+
+    def get(self, item_id: str) -> QueueItem | None:
+        """A copy of an item, or None if it was removed."""
+        with self.lock:
+            item = next((i for i in self.items if i.id == item_id), None)
+            return QueueItem(**asdict(item)) if item else None
 
     def counts(self) -> dict[str, int]:
         with self.lock:
@@ -311,6 +323,10 @@ class BatchWorker:
 
     Pausing takes effect right away: the pipeline's progress callback blocks until
     resume (the file in progress keeps its place, models stay in GPU memory).
+
+    Before separating anything, the cover art of every pending file is looked up (the
+    "covers" phase). With the cover report on, the worker then waits until the user has
+    chosen, in the app, which covers found online to add (submit_report).
     """
 
     def __init__(self, store: QueueStore, get_settings: Callable[[], Settings]):
@@ -322,6 +338,11 @@ class BatchWorker:
         self.loading = False  # True while the models / torch are being imported
         self.finished_runs = 0  # +1 each time the queue runs out of pending files
         self.current_started = 0.0  # time.time() when the separation of the current file began
+        # covers phase: (files looked up, files to look up, name of the current one)
+        self.cover_phase: tuple[int, int, str] | None = None
+        self.awaiting_report = False  # True while waiting for the user's cover choices
+        self.report_ids: list[str] = []
+        self._report_done = threading.Event()
         self._running = threading.Event()
         self._cancel_id: str | None = None
         self._thread: threading.Thread | None = None
@@ -344,6 +365,7 @@ class BatchWorker:
 
     def pause(self) -> None:
         self._running.clear()
+        self.awaiting_report = False  # the report closes now, not when the worker wakes up
         self.store.touch()
 
     def cancel(self, item_id: str) -> None:
@@ -361,9 +383,25 @@ class BatchWorker:
                     raise Cancelled()
                 return
 
+    def submit_report(self, add: dict[str, bool]) -> None:
+        """The user's choices in the cover report: item id -> add the cover found."""
+        for item_id, yes in add.items():
+            item = self.store.get(item_id)
+            if item is None:
+                continue
+            state = (COVER_EXACT if item.cover_certainty >= 100 else COVER_ACCEPTED) if yes else COVER_IGNORED
+            self.store.update(item_id, save=False, cover_state=state, cover_decided=True)
+        self.store.save()
+        added = sum(add.values())
+        self.log(f"Cover report: {added} cover(s) to add, {len(add) - added} left missing")
+        self.awaiting_report = False
+        self._report_done.set()
+
     def _loop(self) -> None:
         while True:
             self._running.wait()
+            if not self._cover_phase():
+                continue  # paused during the covers phase or the report
             item = self.store.next_pending()
             if item is None:
                 self._running.clear()
@@ -374,6 +412,49 @@ class BatchWorker:
                 self.store.touch()
                 continue
             self._process(item)
+
+    def _cover_phase(self) -> bool:
+        """Look up the covers of the pending files, then wait for the report if it is on.
+
+        Returns False if the queue was paused meanwhile.
+        """
+        settings = self.get_settings()
+        _, items = self.store.snapshot()
+        todo = [i for i in items if i.status == PENDING and not i.cover_state
+                and self._should_encode(Path(settings.output_dir) / i.rel_out, settings)[0]]
+        if todo:
+            self.log(f"Looking for the cover art of {len(todo)} file(s)")
+            for n, item in enumerate(todo):
+                if not self.running:
+                    self.cover_phase = None
+                    self.store.touch()
+                    return False
+                if self.store.get(item.id) is None:  # removed meanwhile
+                    continue
+                self.cover_phase = (n, len(todo), item.name)
+                self._lookup_cover(item, settings)
+            self.cover_phase = None
+            self.store.touch()
+        if not (settings.cover_report and settings.add_missing_covers):
+            return True
+        _, items = self.store.snapshot()
+        report = [i.id for i in items if i.status == PENDING and i.cover_found and not i.cover_decided]
+        if not report:
+            return True
+        self.report_ids = report
+        self._report_done.clear()
+        self.awaiting_report = True
+        self.log(f"Waiting for your choice of covers ({len(report)} found online)")
+        self.store.touch()
+        try:
+            while not self._report_done.wait(0.2):
+                if not self.running:
+                    return False
+            return True
+        finally:
+            self.awaiting_report = False
+            self.report_ids = []
+            self.store.touch()
 
     def _import_pipeline(self):
         if self._mts is None:
@@ -406,7 +487,7 @@ class BatchWorker:
                 self.store.update(item.id, status=SKIPPED, message=reason, progress=1.0)
                 self.log(f"Skipped {item.name}: {reason}")
                 return
-            cover = self._cover(item, settings)
+            cover = self._cover_to_add(item.id, settings)
             self._checkpoint()
             self.store.update(item.id, save=False, message="Loading the separation models")
             mts = self._import_pipeline()
@@ -454,15 +535,16 @@ class BatchWorker:
         except OSError:  # e.g. saved at the same moment by the UI: kept in memory, saved later
             pass
 
-    def _cover(self, item: QueueItem, settings: Settings) -> bytes | None:
-        """Look at the source's cover art; returns a cover to add to the stem file, or None.
+    def _lookup_cover(self, item: QueueItem, settings: Settings) -> None:
+        """Look at the source's cover art (embedded, or found online if search is on).
 
-        The source file itself is never modified.
+        A cover found online is kept in THUMBS_DIR until the file is processed; whether it
+        is added is decided then (or in the cover report). The source is never modified.
         """
         import cover_lookup  # light import (mutagen, urllib)
         self.store.update(item.id, save=False, message="Looking for the cover art")
-        changes: dict = {"cover_certainty": 0, "cover_match": ""}
-        to_add = None
+        changes: dict = {"cover_certainty": 0, "cover_match": "", "cover_found": "",
+                         "cover_decided": False, "message": ""}
         try:
             found = cover_lookup.find_cover(Path(item.source), settings.add_missing_covers)
             if found.embedded:
@@ -475,11 +557,11 @@ class BatchWorker:
             else:
                 certainty = int(found.score * 100)  # never rounds up to 100
                 changes["cover_certainty"], changes["cover_match"] = certainty, found.match
-                if settings.accepts_cover(certainty):
-                    changes["cover_state"] = COVER_EXACT if certainty >= 100 else COVER_ACCEPTED
-                    to_add = found.data
-                else:
-                    changes["cover_state"] = COVER_IGNORED
+                changes["cover_state"] = self._rule_state(certainty, settings)
+                path = THUMBS_DIR / f"{item.id}_found"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(found.data)
+                changes["cover_found"] = str(path)
             thumb = THUMBS_DIR / f"{item.id}.png"
             if found.data and cover_lookup.thumbnail(found.data, thumb):
                 changes["cover_thumb"] = str(thumb)
@@ -489,14 +571,41 @@ class BatchWorker:
         except Exception as e:  # a failed search never fails the file
             changes.update(cover_state=COVER_ERROR, cover_match=f"search failed: {e}", cover_thumb="")
         self.store.update(item.id, **changes)
-        label = {COVER_PRESENT: "already present", COVER_EXACT: "found (100%), added",
-                 COVER_ACCEPTED: f"found ({changes['cover_certainty']}%), added",
-                 COVER_IGNORED: f"found ({changes['cover_certainty']}%), ignored",
+        label = {COVER_PRESENT: "already present", COVER_EXACT: "found (100%)",
+                 COVER_ACCEPTED: f"found ({changes['cover_certainty']}%)",
+                 COVER_IGNORED: f"found ({changes['cover_certainty']}%), below your threshold",
                  COVER_NOTFOUND: "not found", COVER_OFF: "missing (search off)",
                  COVER_ERROR: changes["cover_match"]}[changes["cover_state"]]
         self.log(f"Cover of {item.name}: {label}" + (f" — {changes['cover_match']}"
                                                      if changes["cover_match"] and changes["cover_state"] != COVER_ERROR else ""))
-        return to_add
+
+    @staticmethod
+    def _rule_state(certainty: int, settings: Settings) -> str:
+        """Cover state given by the settings alone (no report choice)."""
+        if not settings.accepts_cover(certainty):
+            return COVER_IGNORED
+        return COVER_EXACT if certainty >= 100 else COVER_ACCEPTED
+
+    def _cover_to_add(self, item_id: str, settings: Settings) -> bytes | None:
+        """The cover to add to the stem file being made, or None."""
+        item = self.store.get(item_id)
+        if item is None:
+            return None
+        if not item.cover_state:  # not looked at yet (e.g. lookup interrupted)
+            self._lookup_cover(item, settings)
+            item = self.store.get(item_id)
+        if not item.cover_found:
+            return None
+        if item.cover_decided:  # chosen in the report
+            add = item.cover_state in (COVER_EXACT, COVER_ACCEPTED)
+        else:  # the settings decide, as they are now
+            add = settings.add_missing_covers and settings.accepts_cover(item.cover_certainty)
+            self.store.update(item_id, cover_state=self._rule_state(item.cover_certainty, settings)
+                              if settings.add_missing_covers else COVER_OFF)
+        try:  # the file stays until the item leaves the queue (a failed file may be retried)
+            return Path(item.cover_found).read_bytes() if add else None
+        except OSError:
+            return None
 
     def _should_encode(self, out_path: Path, settings: Settings) -> tuple[bool, str]:
         if not out_path.exists():

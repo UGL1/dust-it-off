@@ -111,11 +111,16 @@ def traktor_theme() -> ft.Theme:
 def cover_label(item: bq.QueueItem) -> tuple[str, str, str]:
     """(text, color, icon) of an item's cover art state."""
     n = item.cover_certainty
+    # before the file is processed the choice can still change (settings, cover report)
+    later = item.status == bq.PENDING
+    added = "to add" if later else "added"
+    ignored = ("left missing (your choice)" if item.cover_decided
+               else "below your certainty setting" if later else "ignored")
     return {
         bq.COVER_PRESENT: ("Cover already present", ft.Colors.ON_SURFACE_VARIANT, ft.Icons.IMAGE),
-        bq.COVER_EXACT: ("Cover found, 100% certain — added", ft.Colors.TERTIARY, ft.Icons.VERIFIED),
-        bq.COVER_ACCEPTED: (f"Cover found, {n}% certain — added", ft.Colors.PRIMARY, ft.Icons.ADD_PHOTO_ALTERNATE),
-        bq.COVER_IGNORED: (f"Cover found, {n}% certain — ignored", ft.Colors.SECONDARY, ft.Icons.HIDE_IMAGE),
+        bq.COVER_EXACT: (f"Cover found, 100% certain — {added}", ft.Colors.TERTIARY, ft.Icons.VERIFIED),
+        bq.COVER_ACCEPTED: (f"Cover found, {n}% certain — {added}", ft.Colors.PRIMARY, ft.Icons.ADD_PHOTO_ALTERNATE),
+        bq.COVER_IGNORED: (f"Cover found, {n}% certain — {ignored}", ft.Colors.SECONDARY, ft.Icons.HIDE_IMAGE),
         bq.COVER_NOTFOUND: ("Cover not found", ft.Colors.ERROR, ft.Icons.IMAGE_NOT_SUPPORTED),
         bq.COVER_OFF: ("No cover (online search turned off)", ft.Colors.ON_SURFACE_VARIANT,
                        ft.Icons.IMAGE_NOT_SUPPORTED),
@@ -162,6 +167,11 @@ TIP_COVER_THRESHOLD = ("Also add covers whose match is less certain, down to the
 TIP_CERTAINTY = ("Minimum certainty for a cover found online to be added.\n"
                  "Covers below it are shown in the queue as 'ignored' but not added.\n"
                  "Applies to files not processed yet.")
+TIP_REPORT = ("Before separating anything, show the covers found online for the queued files,\n"
+              "with their certainty, and choose one by one which ones to add.\n"
+              "Covers at or above your certainty setting are selected by default.\n"
+              "The queue waits for your choice.\n"
+              "Off: covers are added according to the certainty setting alone.")
 TIP_SHUTDOWN = ("When the last file of the queue is processed, shut down the PC\n"
                 f"(after a {SHUTDOWN_DELAY}-second countdown you can cancel).\n"
                 "Applies to this session only: the switch is off at every launch.")
@@ -236,7 +246,7 @@ class QueueRow:
         self.set(item)
 
     def set_thumb(self, item: bq.QueueItem) -> None:
-        key = (item.cover_thumb, item.cover_state)
+        key = (item.cover_thumb, item.cover_state, item.status, item.cover_decided)
         if key == self.thumb_key:
             return
         self.thumb_key = key
@@ -299,6 +309,109 @@ class QueueRow:
             self.app.show_cover(self.item)
 
 
+class CoverReport:
+    """Dialog listing the covers found online: the user picks which ones get added."""
+
+    PREVIEW = 300
+
+    def __init__(self, app: StemsApp, items: list[bq.QueueItem]):
+        self.app = app
+        s = app.settings
+        self.boxes: dict[str, ft.Checkbox] = {}
+        rows = []
+        for item in items:
+            box = ft.Checkbox(value=s.accepts_cover(item.cover_certainty), on_change=self.on_change)
+            self.boxes[item.id] = box
+            n = item.cover_certainty
+            color = (ft.Colors.TERTIARY if n >= 100 else
+                     ft.Colors.PRIMARY if s.accepts_cover(n) else ft.Colors.SECONDARY)
+            thumb = (ft.Image(src=Path(item.cover_thumb).read_bytes(), width=56, height=56, fit=ft.BoxFit.COVER)
+                     if item.cover_thumb and Path(item.cover_thumb).exists()
+                     else ft.Icon(ft.Icons.IMAGE, size=24))
+            rows.append(ft.Container(
+                padding=ft.Padding.symmetric(vertical=4, horizontal=6), border_radius=6, ink=True,
+                on_click=lambda e, it=item: self.show(it), tooltip="Click to enlarge",
+                content=ft.Row(vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                    box,
+                    ft.Container(thumb, width=56, height=56, border_radius=4,
+                                 clip_behavior=ft.ClipBehavior.ANTI_ALIAS, alignment=ft.Alignment.CENTER,
+                                 bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST),
+                    ft.Column(spacing=0, expand=True, controls=[
+                        ft.Text(item.name, weight=ft.FontWeight.W_500, no_wrap=True,
+                                overflow=ft.TextOverflow.ELLIPSIS),
+                        ft.Text(item.cover_match, size=12, color=ft.Colors.ON_SURFACE_VARIANT, no_wrap=True,
+                                overflow=ft.TextOverflow.ELLIPSIS),
+                        ft.Text(f"{n}% certain", size=12, color=color),
+                    ]),
+                ]),
+            ))
+        self.preview_image = ft.Container(width=self.PREVIEW, height=self.PREVIEW, border_radius=6,
+                                          bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                                          clip_behavior=ft.ClipBehavior.ANTI_ALIAS, alignment=ft.Alignment.CENTER)
+        self.preview_name = ft.Text(weight=ft.FontWeight.W_500, width=self.PREVIEW)
+        self.preview_match = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT, width=self.PREVIEW)
+        self.confirm = ft.FilledButton(icon=ft.Icons.PLAY_ARROW, on_click=self.on_confirm)
+        self.dialog = ft.AlertDialog(
+            modal=True,
+            title=ft.Column(tight=True, spacing=2, controls=[
+                ft.Text("Cover report"),
+                ft.Text(f"{len(items)} cover(s) found online for files without cover art. Untick the ones "
+                        "that should stay missing; click a line to see the cover in large.",
+                        size=13, color=ft.Colors.ON_SURFACE_VARIANT),
+            ]),
+            content=ft.Row(width=860, height=440, spacing=20, vertical_alignment=ft.CrossAxisAlignment.START,
+                           controls=[
+                ft.Container(ft.ListView(rows, spacing=2), expand=True, bgcolor=TK_BACKGROUND,
+                             border_radius=6, padding=4),
+                ft.Column(width=self.PREVIEW, spacing=6,
+                          controls=[self.preview_image, self.preview_name, self.preview_match]),
+            ]),
+            actions=[
+                ft.TextButton("Select all", on_click=lambda e: self.select(True)),
+                ft.TextButton("Select none", on_click=lambda e: self.select(False)),
+                ft.TextButton("Pause the queue", icon=ft.Icons.PAUSE, on_click=self.on_pause,
+                              tooltip="Close the report and pause; it shows again when you resume"),
+                self.confirm,
+            ],
+            actions_alignment=ft.MainAxisAlignment.END,
+        )
+        self.update_confirm()
+        self.show(items[0], update=False)
+
+    def show(self, item: bq.QueueItem, update: bool = True) -> None:
+        large = bq.large_cover_path(item.cover_thumb) if item.cover_thumb else None
+        path = large if large and large.exists() else (Path(item.cover_thumb) if item.cover_thumb else None)
+        self.preview_image.content = (ft.Image(src=path.read_bytes(), width=self.PREVIEW, height=self.PREVIEW,
+                                               fit=ft.BoxFit.CONTAIN)
+                                      if path and path.exists() else ft.Icon(ft.Icons.IMAGE, size=48))
+        self.preview_name.value = f"Your file: {item.name}"
+        self.preview_match.value = f"Found: {item.cover_match}  ·  {item.cover_certainty}% certain"
+        if update:
+            self.app.page.update()
+
+    def update_confirm(self) -> None:
+        n = sum(1 for b in self.boxes.values() if b.value)
+        self.confirm.content = f"Add {n} cover(s) and start" if n else "Add no cover and start"
+
+    def on_change(self, e) -> None:
+        self.update_confirm()
+        self.app.page.update()
+
+    def select(self, value: bool) -> None:
+        for box in self.boxes.values():
+            box.value = value
+        self.on_change(None)
+
+    def on_confirm(self, e) -> None:
+        choices = {item_id: bool(box.value) for item_id, box in self.boxes.items()}
+        self.app.close_report()
+        self.app.worker.submit_report(choices)
+
+    def on_pause(self, e) -> None:
+        self.app.close_report()
+        self.app.worker.pause()
+
+
 class StemsApp:
     def __init__(self, page: ft.Page):
         self.page = page
@@ -311,6 +424,7 @@ class StemsApp:
         self.shown_log = 0
         self.closing = False
         self.seen_finished_runs = self.worker.finished_runs
+        self.report: CoverReport | None = None  # open cover report, if any
         self.shutdown_cancelled = False
         self.file_picker = ft.FilePicker()
 
@@ -326,8 +440,9 @@ class StemsApp:
         page.theme_mode = ft.ThemeMode.DARK
         page.bgcolor = TK_BACKGROUND
 
+        separation_tab, cover_tab = self.build_settings_tabs()
         page.add(ft.Tabs(
-            length=2,
+            length=3,
             expand=True,
             content=ft.Column(expand=True, spacing=0, controls=[
                 ft.Container(bgcolor=TK_PANEL, content=ft.Column(
@@ -335,11 +450,11 @@ class StemsApp:
                         self.build_logo(),
                         ft.TabBar(
                             tabs=[ft.Tab(label="Queue", icon=ft.Icons.QUEUE_MUSIC),
-                                  ft.Tab(label="Settings", icon=ft.Icons.SETTINGS)],
+                                  ft.Tab(label="Stem Separation", icon=ft.Icons.GRAPHIC_EQ),
+                                  ft.Tab(label="Cover Art", icon=ft.Icons.ALBUM)],
                             divider_color=TK_OUTLINE, unselected_label_color=TK_TEXT_DIM),
                     ])),
-                ft.TabBarView(expand=True, controls=[self.build_queue_tab(),
-                                                     self.build_settings_tab()]),
+                ft.TabBarView(expand=True, controls=[self.build_queue_tab(), separation_tab, cover_tab]),
                 self.build_tip_line(),
             ]),
         ))
@@ -519,6 +634,23 @@ class StemsApp:
         else:
             self.toast(f"Not found: {path}")
 
+    # --- Cover report --------------------------------------------------------------------
+
+    def update_report(self) -> None:
+        """Open the cover report when the worker waits for it; close it when it no longer does."""
+        if self.worker.awaiting_report and self.report is None:
+            items = [i for i in (self.store.get(x) for x in self.worker.report_ids) if i]
+            if items:
+                self.report = CoverReport(self, items)
+                self.page.show_dialog(self.report.dialog)
+        elif not self.worker.awaiting_report and self.report is not None:
+            self.close_report()
+
+    def close_report(self) -> None:
+        if self.report is not None:
+            self.report = None
+            self.page.pop_dialog()
+
     # --- Shutdown when the queue is finished ---------------------------------------------
 
     def check_queue_finished(self) -> None:
@@ -581,7 +713,8 @@ class StemsApp:
 
     # --- Settings tab -----------------------------------------------------------------
 
-    def build_settings_tab(self) -> ft.Control:
+    def build_settings_tabs(self) -> tuple[ft.Control, ft.Control]:
+        """The Stem Separation and Cover Art tabs."""
         s = self.settings
         self.output_field = ft.TextField(value=s.output_dir, expand=True, dense=True,
                                          on_blur=self.on_output_changed, on_submit=self.on_output_changed)
@@ -623,12 +756,14 @@ class StemsApp:
                                           on_change=self.on_certainty_changing,
                                           on_change_end=self.on_certainty_changed)
         self.certainty_text = ft.Text(f"{s.cover_min_certainty}%", width=50)
+        self.report_switch = ft.Switch(label="Create a report before adding covers", value=s.cover_report,
+                                       tooltip=TIP_REPORT, on_change=self.on_report_changed)
         self.update_cover_controls()
         self.tools_text = ft.Text(selectable=True)
         self.install_btn = ft.Button("Install missing encoder", icon=ft.Icons.DOWNLOAD, visible=False,
                                      on_click=lambda e: self.page.run_task(self.offer_install))
         self.update_tvbr_text()
-        return ft.Container(
+        separation = ft.Container(
             padding=24,
             content=ft.Column(scroll=ft.ScrollMode.AUTO, spacing=14, controls=[
                 section_title("Output", TIP_OUTPUT),
@@ -645,14 +780,6 @@ class StemsApp:
                 ft.Row([ft.Text("TVBR level", width=130), info_icon(TIP_TVBR), self.tvbr_slider, self.tvbr_text]),
                 ft.Row([ft.Text("Encoder quality", width=130), info_icon(TIP_QUALITY), self.quality_group]),
                 ft.Divider(),
-                section_title("Cover art", TIP_COVERS),
-                ft.Row([self.covers_switch, info_icon(TIP_COVERS)]),
-                ft.Container(padding=ft.Padding.only(left=24), content=ft.Column(spacing=4, controls=[
-                    self.cover_mode_group,
-                    ft.Row([ft.Container(width=24), info_icon(TIP_CERTAINTY),
-                            self.certainty_slider, self.certainty_text]),
-                ])),
-                ft.Divider(),
                 section_title("Separation", TIP_MODELS),
                 ft.Text("Vocals: Kim Mel-Band RoFormer  ·  Drums / bass / other: BS-RoFormer SW",
                         color=ft.Colors.ON_SURFACE_VARIANT),
@@ -666,6 +793,25 @@ class StemsApp:
                         self.install_btn]),
             ]),
         )
+        covers = ft.Container(
+            padding=24,
+            content=ft.Column(scroll=ft.ScrollMode.AUTO, spacing=14, controls=[
+                section_title("Missing cover art", TIP_COVERS),
+                ft.Text("When you start the queue, the cover art of every file is looked at first, "
+                        "before any separation. Tracks that already have a cover keep it.",
+                        color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Row([self.covers_switch, info_icon(TIP_COVERS)]),
+                ft.Container(padding=ft.Padding.only(left=24), content=ft.Column(spacing=4, controls=[
+                    self.cover_mode_group,
+                    ft.Row([ft.Container(width=24), info_icon(TIP_CERTAINTY),
+                            self.certainty_slider, self.certainty_text]),
+                ])),
+                ft.Divider(),
+                section_title("Cover report", TIP_REPORT),
+                ft.Row([self.report_switch, info_icon(TIP_REPORT)]),
+            ]),
+        )
+        return separation, covers
 
     def update_tvbr_text(self) -> None:
         level = bq.TVBR_LEVELS[int(self.tvbr_slider.value)]
@@ -684,9 +830,14 @@ class StemsApp:
     def update_cover_controls(self) -> None:
         on = bool(self.covers_switch.value)
         self.cover_mode_group.disabled = not on
+        self.report_switch.disabled = not on
         threshold = on and self.cover_mode_group.value == bq.COVER_MODE_THRESHOLD
         self.certainty_slider.disabled = not threshold
         self.certainty_text.color = None if threshold else ft.Colors.ON_SURFACE_VARIANT
+
+    def on_report_changed(self, e) -> None:
+        self.settings.cover_report = bool(self.report_switch.value)
+        self.settings.save()
 
     def on_covers_changed(self, e) -> None:
         self.settings.add_missing_covers = bool(self.covers_switch.value)
@@ -862,7 +1013,12 @@ class StemsApp:
             parts.append(time_left)
         state = "Running" if running else ("Paused" if paused_mid_file or counts[bq.PENDING] else "Idle")
         self.summary.value = f"{state}  ·  " + "  ·  ".join(parts)
-        if self.worker.loading:
+        phase = self.worker.cover_phase
+        if self.worker.awaiting_report:
+            self.current.value = "Waiting for your choice of covers (see the cover report)"
+        elif phase:
+            self.current.value = f"Looking for the cover art: {phase[0] + 1} / {phase[1]}  —  {phase[2]}"
+        elif self.worker.loading:
             self.current.value = "Loading PyTorch and the separation models..."
         elif current:
             self.current.value = f"{current.name}  —  {current.message}  ({current.progress:.0%})"
@@ -877,7 +1033,7 @@ class StemsApp:
             self.start_btn.content = "Resume" if paused_mid_file else "Start"
             self.start_btn.icon = ft.Icons.PLAY_ARROW
             self.start_btn.tooltip = ("Process the queue" if ready else
-                                      "The encoder is missing or still being checked (see Settings)")
+                                      "The encoder is missing or still being checked (see Stem Separation)")
         self.start_btn.disabled = not running and (not ready or not (counts[bq.PENDING] or paused_mid_file))
         self.retry_btn.disabled = not counts[bq.FAILED]
         self.clear_btn.disabled = not (counts[bq.DONE] or counts[bq.SKIPPED])
@@ -890,6 +1046,7 @@ class StemsApp:
                                       for line in lines[-200:]]
             self.shown_log = len(lines)
         self.check_queue_finished()
+        self.update_report()
         self.page.update()
 
     def estimate(self, items: list[bq.QueueItem], current: bq.QueueItem | None,

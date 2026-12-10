@@ -115,55 +115,14 @@ html[data-lang="fr"] [lang="en"]:not(html) { display: none !important; }
 .badge .dot.orange { background: var(--orange); }
 .badge .dot.blue { background: var(--blue); }
 
-/* --- App mockup (HTML/CSS, no real user data) --------------------------------------- */
-.mockup {
-  max-width: 900px; margin: 56px auto 0; text-align: left;
-  background: var(--bg); border: 1px solid var(--outline); border-radius: 12px; overflow: hidden;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .02);
-  font-size: 13px;
+/* --- Screenshots ----------------------------------------------------------------- */
+.hero-shot { max-width: 900px; margin: 56px auto 0; }
+.hero-shot img, .shot img {
+  width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--outline);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .6);
 }
-.mock-title { display: flex; align-items: center; gap: 8px; background: #f3f3f3; color: #222;
-              padding: 6px 10px; font-size: 12px; }
-.mock-title img { width: 16px; height: 16px; border-radius: 3px; }
-.mock-title .win { margin-left: auto; letter-spacing: 14px; color: #555; }
-.mock-head { background: var(--panel); border-bottom: 1px solid var(--outline); }
-.mock-head .mlogo { height: 30px; width: auto; margin: 0 auto; padding-top: 10px; box-sizing: content-box; }
-.mock-tabs { display: flex; gap: 28px; padding: 6px 18px 0; }
-.mock-tab { padding: 6px 2px 8px; color: var(--text-dim); display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.mock-tab.on { color: var(--blue); border-bottom: 2px solid var(--blue); }
-.mock-body { padding: 14px 18px 16px; }
-.mock-actions { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
-.mock-btn { background: var(--panel-high); color: var(--blue); border-radius: 999px; padding: 4px 12px; font-weight: 600; }
-.mock-btn.fill { background: var(--blue); color: #fff; }
-.mock-btn.text { background: none; margin-left: auto; color: var(--text-dim); }
-.mock-status { color: var(--text); margin-bottom: 6px; }
-.mock-progress { height: 3px; background: var(--panel-highest); border-radius: 2px; margin-bottom: 12px; overflow: hidden; }
-.mock-progress span { display: block; height: 100%; width: 42%; background: var(--blue); }
-.mock-list { background: var(--panel); border-radius: 8px; padding: 6px; }
-.mock-row { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 6px; }
-.mock-row + .mock-row { border-top: 1px solid rgba(255, 255, 255, .03); }
-.cover { width: 40px; height: 40px; border-radius: 6px; flex: none; position: relative; overflow: hidden; }
-.cover.c1 { background: linear-gradient(135deg, #ff3d8b, #7a1aff); }
-.cover.c2 { background: linear-gradient(135deg, #1ad1ff, #1a4dff); }
-.cover.c3 { background: linear-gradient(135deg, #ffb31a, #ff4d1a); }
-.cover.c4 { background: var(--panel-highest); display: grid; place-items: center; color: var(--text-dim); }
-.cover.dim { opacity: .35; }
-.st { width: 18px; height: 18px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 11px; color: #000; font-weight: 700; }
-.st.done { background: var(--green); }
-.st.run { border: 2px solid var(--blue); border-top-color: transparent; animation: spin 1s linear infinite; }
-.st.wait { border: 2px solid var(--text-dim); }
-@keyframes spin { to { transform: rotate(360deg); } }
-.mock-row .info { flex: 1; min-width: 0; }
-.mock-row .name { color: var(--text-strong); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mock-row .meta { color: var(--text-dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mock-row .cov { font-size: 12px; }
-.cov.ok { color: var(--blue); } .cov.warn { color: var(--text-dim); }
-.mock-row .bar { width: 120px; height: 4px; background: var(--panel-highest); border-radius: 2px; overflow: hidden; }
-.mock-row .bar span { display: block; height: 100%; width: 63%; background: var(--blue); }
-.mock-foot { text-align: center; padding: 6px; background: var(--panel); border-top: 1px solid var(--outline); }
-.mock-foot span { display: inline-flex; align-items: center; gap: 6px; background: var(--bmc-yellow); color: var(--bmc-dark);
-                  font-weight: 600; font-size: 12px; padding: 3px 10px; border-radius: 6px; }
-.mock-foot img { height: 14px; width: auto; }
+.shot { margin: 28px 0; }
+.shot figcaption { color: var(--text-dim); font-size: .9rem; margin-top: 10px; text-align: center; }
 
 /* --- Sections ---------------------------------------------------------------------- */
 section { padding: 80px 0; }
@@ -252,6 +211,15 @@ footer a { color: var(--text); }
 .legal { padding: 50px 0 80px; }
 .legal .wrap { max-width: 900px; }
 .legal h1 { font-size: 2rem; }
+/* --- Guides ------------------------------------------------------------------------ */
+.guide .wrap { max-width: 820px; }
+.guide p, .guide li { line-height: 1.7; }
+.guide li { margin-bottom: .4em; }
+.guide-cta { margin: 40px 0; padding: 22px 26px; background: var(--panel); border: 1px solid var(--outline); border-radius: 12px; }
+.guide-cta p { margin-top: 0; }
+a.guide-card { color: inherit; display: block; }
+a.guide-card:hover { text-decoration: none; border-color: var(--blue); }
+.guide-card .more { color: var(--blue); font-weight: 600; font-size: .92rem; }
 .legal h2 { font-size: 1.35rem; margin-top: 2.2em; padding-top: .6em; border-top: 1px solid var(--outline); }
 .legal h3 { margin-top: 1.4em; }
 .legal ul { padding-left: 1.2em; }
@@ -266,6 +234,6 @@ table.licences td:nth-child(2) { white-space: nowrap; }
 @media (max-width: 720px) {
   .top nav { display: none; }
   .top .lang-switch { margin-left: auto; }
-  .mock-row .bar, .mock-btn.text { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+.guide-card p { margin-bottom: 14px; }

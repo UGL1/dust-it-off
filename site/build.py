@@ -28,7 +28,8 @@ SITE = "https://dustitoff.app"
 HERE = Path(__file__).resolve().parent
 OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else HERE.parent / "_site"
 LANGS = ("en", "fr")
-PAGES = ("index.html", "legal.html")
+PAGES = ("index.html", "make-traktor-stems.html", "remove-vocals-for-djing.html",
+         "ni-stems-format.html", "legal.html")
 SHARED = ("assets", "style.css", "lang.js")  # copied once, at the root
 DOWNLOAD = "https://github.com/UGL1/dust-it-off/releases/latest/download/DustItOff-windows-setup.zip"
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",

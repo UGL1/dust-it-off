@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How to make Traktor stems from any MP3 (free) — Dust It Off!</title>
+  <meta name="title-en" content="How to make Traktor stems from any MP3 (free) — Dust It Off!">
+  <meta name="title-fr" content="Créer des stems Traktor à partir de n'importe quel MP3 (gratuit) — Dust It Off!">
+  <meta name="description" lang="en" content="Step-by-step guide: turn your MP3, FLAC or WAV files into Traktor stem files for free with Dust It Off!, then import and mix them in Traktor's stem decks.">
+  <meta name="description" lang="fr" content="Guide pas à pas : transformez vos MP3, FLAC ou WAV en fichiers stems Traktor gratuitement avec Dust It Off!, puis importez-les et mixez-les dans les decks stems de Traktor.">
+  <link rel="icon" href="assets/icon.ico">
+  <link rel="apple-touch-icon" href="assets/icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="lang.js"></script>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="Dust It Off!"><img src="assets/logo_wordmark.png" alt="Dust It Off!"></a>
+    <nav>
+      <a href="index.html"><span lang="en">Home</span><span lang="fr">Accueil</span></a>
+      <a href="index.html#guides">Guides</a>
+      <a href="index.html#download"><span lang="en">Download</span><span lang="fr">Télécharger</span></a>
+    </nav>
+    <div class="lang-switch" role="group" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="fr" aria-pressed="false">FR</button>
+    </div>
+  </div>
+</header>
+
+<main class="legal guide">
+  <article class="wrap">
+    <div class="kicker">Guide</div>
+    <h1><span lang="en">How to make Traktor stems from any MP3 (free)</span><span lang="fr">Créer des stems Traktor à partir de n'importe quel MP3 (gratuit)</span></h1>
+    <p lang="en">Stem files let you mix with the parts of a track instead of the whole song: in Traktor's stem decks you can mute the vocals, keep only the drums, or put an effect on the bass alone. Few tracks are sold as stems, but you can make them yourself from the MP3, FLAC or WAV files you already own. This guide shows how, for free, with Dust It Off!.</p>
+    <p lang="fr">Les fichiers stems permettent de mixer avec les parties d'un morceau plutôt qu'avec le morceau entier : dans les decks stems de Traktor, vous pouvez couper la voix, ne garder que la batterie ou mettre un effet sur la basse seule. Peu de morceaux sont vendus en stems, mais vous pouvez les créer vous-même à partir des MP3, FLAC ou WAV que vous possédez déjà. Ce guide explique comment, gratuitement, avec Dust It Off!.</p>
+    <h2><span lang="en">What you need</span><span lang="fr">Ce qu'il vous faut</span></h2>
+    <ul>
+      <li><span lang="en">A PC with Windows 10 or 11 (64-bit).</span><span lang="fr">Un PC sous Windows 10 ou 11 (64 bits).</span></li>
+      <li><span lang="en">Ideally an NVIDIA graphics card: the AI separation is many times faster on it. Without one, it runs on the processor, much more slowly.</span><span lang="fr">Idéalement une carte graphique NVIDIA : la séparation par IA y est bien plus rapide. Sans, elle tourne sur le processeur, beaucoup plus lentement.</span></li>
+      <li><span lang="en">About 6 GB of free disk space for the app and its AI models.</span><span lang="fr">Environ 6 Go d'espace disque libre pour l'application et ses modèles d'IA.</span></li>
+      <li><span lang="en">Traktor Pro to play the stems (the files are also standard MP4 audio files that any player can play).</span><span lang="fr">Traktor Pro pour jouer les stems (les fichiers sont aussi des fichiers audio MP4 standard, lisibles par n'importe quel lecteur).</span></li>
+    </ul>
+    <h2><span lang="en">1. Install Dust It Off!</span><span lang="fr">1. Installer Dust It Off!</span></h2>
+    <p lang="en">Download the installer from the <a href="index.html#download">download section</a>, extract the zip file and run the <code>.exe</code> file (keep it next to the <code>.bin</code> file). No administrator rights are needed. At first launch, the app offers to install Apple's AAC encoder, used to encode the stems; accept it.</p>
+    <p lang="fr">Téléchargez l'installateur depuis la <a href="index.html#download">section téléchargement</a>, décompressez le fichier zip et lancez le fichier <code>.exe</code> (en le laissant à côté du fichier <code>.bin</code>). Aucun droit administrateur n'est nécessaire. Au premier lancement, l'application propose d'installer l'encodeur AAC d'Apple, qui sert à encoder les stems : acceptez.</p>
+    <h2><span lang="en">2. Choose where the stem files go</span><span lang="fr">2. Choisir où vont les fichiers stems</span></h2>
+    <p lang="en">Open the <strong>Settings</strong> tab and pick an output folder, for example a <em>Stems</em> folder in your music library. With <em>Keep the folder structure</em> on, a folder you add is recreated with its sub-folders, so your stems stay sorted like your music.</p>
+    <p lang="fr">Ouvrez l'onglet <strong>Settings</strong> et choisissez un dossier de sortie, par exemple un dossier <em>Stems</em> dans votre bibliothèque musicale. Avec <em>Keep the folder structure</em> activé, un dossier ajouté est recréé avec ses sous-dossiers : vos stems restent rangés comme votre musique.</p>
+    <p lang="en">The default encoding quality is the highest one (Apple AAC, TVBR 127). You can also let the app find missing cover art online, and choose how certain the match must be.</p>
+    <p lang="fr">La qualité d'encodage par défaut est la plus élevée (AAC d'Apple, TVBR 127). Vous pouvez aussi laisser l'application chercher en ligne les pochettes manquantes, et choisir la certitude exigée.</p>
+    <figure class="shot">
+      <img src="assets/app-settings.webp" width="986" height="933" loading="lazy" alt="Settings tab of Dust It Off!: output folder, encoding quality, cover art">
+      <figcaption><span lang="en">The Settings tab: output folder, existing files, encoding quality and cover art.</span><span lang="fr">L'onglet Settings : dossier de sortie, fichiers existants, qualité d'encodage et pochettes.</span></figcaption>
+    </figure>
+    <h2><span lang="en">3. Add your tracks and press Start</span><span lang="fr">3. Ajouter vos morceaux et cliquer sur Start</span></h2>
+    <p lang="en">In the <strong>Queue</strong> tab, click <em>Add folder</em> (every MP3, FLAC and WAV in it and its sub-folders) or <em>Add files</em>, then <em>Start</em>. For each track the app separates the vocals, then the drums, bass and other instruments, and packs everything into a <code>.stem.mp4</code> file with the original tags (title, artist, BPM, key) and cover art.</p>
+    <p lang="fr">Dans l'onglet <strong>Queue</strong>, cliquez sur <em>Add folder</em> (tous les MP3, FLAC et WAV du dossier et de ses sous-dossiers) ou <em>Add files</em>, puis sur <em>Start</em>. Pour chaque morceau, l'application sépare la voix, puis la batterie, la basse et les autres instruments, et réunit le tout dans un fichier <code>.stem.mp4</code> avec les tags d'origine (titre, artiste, BPM, tonalité) et la pochette.</p>
+    <p lang="en">The app shows the time left and when the queue will be done. You can pause at any time, close the app and resume later: the queue is saved. For a big library, start it in the evening and turn on <em>Shut down the PC when the queue is finished</em>.</p>
+    <p lang="fr">L'application affiche le temps restant et l'heure de fin prévue. Vous pouvez mettre en pause à tout moment, fermer l'application et reprendre plus tard : la file est sauvegardée. Pour une grosse bibliothèque, lancez-la le soir et activez <em>Shut down the PC when the queue is finished</em>.</p>
+    <figure class="shot">
+      <img src="assets/app-queue.webp" width="986" height="933" loading="lazy" alt="Queue tab of Dust It Off! while converting tracks to stems">
+      <figcaption><span lang="en">The Queue tab while processing: progress, time left, cover art found for each track.</span><span lang="fr">L'onglet Queue pendant le traitement : progression, temps restant, pochette trouvée pour chaque morceau.</span></figcaption>
+    </figure>
+    <h2><span lang="en">4. Add the stems to Traktor</span><span lang="fr">4. Ajouter les stems à Traktor</span></h2>
+    <p lang="en">In Traktor, add the output folder to your collection: either in <em>Preferences → File Management → Music Folders</em>, or by dragging the folder or the files into the collection in the browser. The stem files then appear like any other track, with their cover and tags.</p>
+    <p lang="fr">Dans Traktor, ajoutez le dossier de sortie à votre collection : soit dans <em>Preferences → File Management → Music Folders</em>, soit en glissant le dossier ou les fichiers dans la collection, dans le navigateur. Les fichiers stems apparaissent alors comme n'importe quel morceau, avec leur pochette et leurs tags.</p>
+    <h2><span lang="en">5. Mix with the stems</span><span lang="fr">5. Mixer avec les stems</span></h2>
+    <p lang="en">Load a stem file into a stem deck: Traktor shows its four parts (drums, bass, other, vocals), each with its own volume, mute and filter or effect. Mute the vocals for an instrumental, keep only the vocals for an acapella, or bring the bass of the next track in while the current one is still playing. See also <a href="remove-vocals-for-djing.html">how to get an acapella or an instrumental</a>.</p>
+    <p lang="fr">Chargez un fichier stem dans un deck stems : Traktor affiche ses quatre parties (batterie, basse, autre, voix), chacune avec son volume, sa coupure et son filtre ou effet. Coupez la voix pour une instrumentale, ne gardez que la voix pour une acapella, ou faites entrer la basse du morceau suivant pendant que le précédent joue encore. Voir aussi <a href="remove-vocals-for-djing.html">comment obtenir une acapella ou une instrumentale</a>.</p>
+    <div class="guide-cta">
+      <p><strong><span lang="en">Dust It Off! is free, for Windows 10 and 11.</span><span lang="fr">Dust It Off! est gratuit, pour Windows 10 et 11.</span></strong></p>
+      <a class="btn btn-primary" href="index.html#download">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5v-2z"/></svg>
+        <span lang="en">Download Dust It Off!</span><span lang="fr">Télécharger Dust It Off!</span>
+      </a>
+    </div>
+
+    <h2><span lang="en">Other guides</span><span lang="fr">Autres guides</span></h2>
+    <ul>
+        <li><a href="remove-vocals-for-djing.html"><span lang="en">How to get an acapella or an instrumental of any track for DJing</span><span lang="fr">Obtenir l'acapella ou l'instrumentale de n'importe quel morceau pour mixer</span></a></li>
+        <li><a href="ni-stems-format.html"><span lang="en">What is the NI Stems format (.stem.mp4)?</span><span lang="fr">Qu'est-ce que le format NI Stems (.stem.mp4) ?</span></a></li>
+    </ul>
+  </article>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="row">
+      <img class="icon" src="assets/icon.png" alt="">
+      <a href="index.html">Dust It Off!</a>
+      <a href="legal.html"><span lang="en">Legal notice, licences &amp; privacy</span><span lang="fr">Mentions légales, licences et confidentialité</span></a>
+      <a href="https://buymeacoffee.com/ugli" target="_blank" rel="noopener">Buy Me a Coffee</a>
+      <a href="https://claude.com/claude-code" target="_blank" rel="noopener"><span lang="en">Made with Claude Code</span><span lang="fr">Faite avec Claude Code</span></a>
+    </div>
+    <p style="margin:0">
+      <span lang="en">Traktor and Stems are trademarks of Native Instruments. Dust It Off! is an independent project, not affiliated with or endorsed by Native Instruments. Only process music you have the right to use.</span>
+      <span lang="fr">Traktor et Stems sont des marques de Native Instruments. Dust It Off! est un projet indépendant, ni affilié à Native Instruments ni approuvé par elle. Ne traitez que de la musique que vous avez le droit d'utiliser.</span>
+    </p>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -47,13 +47,13 @@
     <p lang="en">Download the installer from the <a href="index.html#download">download section</a>, extract the zip file and run the <code>.exe</code> file (keep it next to the <code>.bin</code> file). No administrator rights are needed. At first launch, the app offers to install Apple's AAC encoder, used to encode the stems; accept it.</p>
     <p lang="fr">Téléchargez l'installateur depuis la <a href="index.html#download">section téléchargement</a>, décompressez le fichier zip et lancez le fichier <code>.exe</code> (en le laissant à côté du fichier <code>.bin</code>). Aucun droit administrateur n'est nécessaire. Au premier lancement, l'application propose d'installer l'encodeur AAC d'Apple, qui sert à encoder les stems : acceptez.</p>
     <h2><span lang="en">2. Choose where the stem files go</span><span lang="fr">2. Choisir où vont les fichiers stems</span></h2>
-    <p lang="en">Open the <strong>Settings</strong> tab and pick an output folder, for example a <em>Stems</em> folder in your music library. With <em>Keep the folder structure</em> on, a folder you add is recreated with its sub-folders, so your stems stay sorted like your music.</p>
-    <p lang="fr">Ouvrez l'onglet <strong>Settings</strong> et choisissez un dossier de sortie, par exemple un dossier <em>Stems</em> dans votre bibliothèque musicale. Avec <em>Keep the folder structure</em> activé, un dossier ajouté est recréé avec ses sous-dossiers : vos stems restent rangés comme votre musique.</p>
-    <p lang="en">The default encoding quality is the highest one (Apple AAC, TVBR 127). You can also let the app find missing cover art online, and choose how certain the match must be.</p>
-    <p lang="fr">La qualité d'encodage par défaut est la plus élevée (AAC d'Apple, TVBR 127). Vous pouvez aussi laisser l'application chercher en ligne les pochettes manquantes, et choisir la certitude exigée.</p>
+    <p lang="en">Open the <strong>Stem Separation</strong> tab and pick an output folder, for example a <em>Stems</em> folder in your music library. With <em>Keep the folder structure</em> on, a folder you add is recreated with its sub-folders, so your stems stay sorted like your music.</p>
+    <p lang="fr">Ouvrez l'onglet <strong>Stem Separation</strong> et choisissez un dossier de sortie, par exemple un dossier <em>Stems</em> dans votre bibliothèque musicale. Avec <em>Keep the folder structure</em> activé, un dossier ajouté est recréé avec ses sous-dossiers : vos stems restent rangés comme votre musique.</p>
+    <p lang="en">The default encoding quality is the highest one (Apple AAC, TVBR 127). In the <strong>Cover Art</strong> tab, you can let the app find missing cover art online, choose how certain the match must be, and ask for a report to check the covers before they are added.</p>
+    <p lang="fr">La qualité d'encodage par défaut est la plus élevée (AAC d'Apple, TVBR 127). Dans l'onglet <strong>Cover Art</strong>, vous pouvez laisser l'application chercher en ligne les pochettes manquantes, choisir la certitude exigée, et demander un rapport pour vérifier les pochettes avant qu'elles soient ajoutées.</p>
     <figure class="shot">
-      <img src="assets/app-settings.webp" width="986" height="933" loading="lazy" alt="Settings tab of Dust It Off!: output folder, encoding quality, cover art">
-      <figcaption><span lang="en">The Settings tab: output folder, existing files, encoding quality and cover art.</span><span lang="fr">L'onglet Settings : dossier de sortie, fichiers existants, qualité d'encodage et pochettes.</span></figcaption>
+      <img src="assets/app-separation.webp" width="986" height="933" loading="lazy" alt="Stem Separation tab of Dust It Off!: output folder, existing files, encoding quality">
+      <figcaption><span lang="en">The Stem Separation tab: output folder, existing stem files and encoding quality.</span><span lang="fr">L'onglet Stem Separation : dossier de sortie, fichiers stems existants et qualité d'encodage.</span></figcaption>
     </figure>
     <h2><span lang="en">3. Add your tracks and press Start</span><span lang="fr">3. Ajouter vos morceaux et cliquer sur Start</span></h2>
     <p lang="en">In the <strong>Queue</strong> tab, click <em>Add folder</em> (every MP3, FLAC and WAV in it and its sub-folders) or <em>Add files</em>, then <em>Start</em>. For each track the app separates the vocals, then the drums, bass and other instruments, and packs everything into a <code>.stem.mp4</code> file with the original tags (title, artist, BPM, key) and cover art.</p>
@@ -63,6 +63,12 @@
     <figure class="shot">
       <img src="assets/app-queue.webp" width="986" height="933" loading="lazy" alt="Queue tab of Dust It Off! while converting tracks to stems">
       <figcaption><span lang="en">The Queue tab while processing: progress, time left, cover art found for each track.</span><span lang="fr">L'onglet Queue pendant le traitement : progression, temps restant, pochette trouvée pour chaque morceau.</span></figcaption>
+    </figure>
+    <p lang="en">When you press Start, the app first looks at the cover art of every file. With the cover report on, it then lists the covers found online, with how certain each match is: untick the ones that should stay missing, then start the separation.</p>
+    <p lang="fr">Quand vous cliquez sur Start, l'application regarde d'abord la pochette de chaque fichier. Avec le rapport activé, elle liste ensuite les pochettes trouvées en ligne, avec la certitude de chaque correspondance : décochez celles qui doivent rester manquantes, puis lancez la séparation.</p>
+    <figure class="shot">
+      <img src="assets/app-report.webp" width="986" height="893" loading="lazy" alt="Cover report of Dust It Off!: covers found online, with their certainty and a large preview">
+      <figcaption><span lang="en">The cover report: tick the covers to add; click a line to see the cover in large.</span><span lang="fr">Le rapport des pochettes : cochez celles à ajouter ; cliquez sur une ligne pour voir la pochette en grand.</span></figcaption>
     </figure>
     <h2><span lang="en">4. Add the stems to Traktor</span><span lang="fr">4. Ajouter les stems à Traktor</span></h2>
     <p lang="en">In Traktor, add the output folder to your collection: either in <em>Preferences → File Management → Music Folders</em>, or by dragging the folder or the files into the collection in the browser. The stem files then appear like any other track, with their cover and tags.</p>

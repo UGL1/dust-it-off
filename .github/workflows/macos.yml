@@ -9,17 +9,28 @@
 #   MACOS_CERTIFICATE_PASSWORD  its password
 #   MACOS_SIGN_IDENTITY         e.g. "Developer ID Application: Name (TEAMID)"
 #   APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD   for notarytool (app-specific password)
+#
+# The .dmg is also attached to a GitHub release (other files of the release are left as they are):
+#   - a pushed v* tag: the release of that tag
+#   - "Run workflow" with a release tag
+#   - a pull request labelled "attach-dmg-to-release": the latest release
 name: macOS package
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Attach the .dmg to this release (e.g. v0.4.0); empty = don't"
+        required: false
+        default: ""
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     paths: ["projet/**", ".github/workflows/macos.yml"]
   push:
     tags: ["v*"]
 
 permissions:
-  contents: read
+  contents: write  # attaching the .dmg to a release
 
 jobs:
   build:
@@ -101,3 +112,16 @@ jobs:
           path: projet/dist/*.dmg
           retention-days: 14
           compression-level: 0
+
+      - name: Attach the .dmg to the release
+        if: >-
+          (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+          (github.event_name == 'workflow_dispatch' && inputs.release_tag != '') ||
+          (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'attach-dmg-to-release'))
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag || '' }}
+        run: |
+          [[ -n "$TAG" ]] || TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          echo "Attaching to release $TAG"
+          gh release upload "$TAG" dist/*.dmg --repo "$GITHUB_REPOSITORY" --clobber

@@ -12,6 +12,7 @@
 # Not bundled (downloaded at first use): the separation models. The AAC encoder is macOS's own.
 
 import os
+import plistlib
 import shutil
 import subprocess
 import sys
@@ -37,17 +38,43 @@ VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["
 APP_NAME = "Dust It Off"
 BUNDLE_ID = "io.github.ugl1.dustitoff"
 
+def read_entitlements(app: str) -> dict:
+    """Entitlements of a signed app bundle ({} if it has none)."""
+    out = subprocess.run(["codesign", "-d", "--entitlements", "-", "--xml", app],
+                         capture_output=True).stdout
+    start = out.find(b"<?xml")
+    if start < 0:
+        start = out.find(b"<plist")
+    return plistlib.loads(out[start:]) if start >= 0 else {}
+
+
 # The Flet window, customised like `flet pack` does it: app name and icon in the Dock
 client_tmp = copy_flet_bin()
 assert client_tmp, "Flet client not found"
 (client_name,) = os.listdir(client_tmp)
 client = os.path.join(client_tmp, client_name)
+# Re-signing the patched client drops its entitlements, and the file dialogs (file_picker)
+# refuse to open without a "user-selected files" one: keep them, and make sure it's there.
+client_entitlements = read_entitlements(client)
+client_entitlements["com.apple.security.files.user-selected.read-write"] = True
+print("Flet client entitlements:", client_entitlements)
+entitlements_file = os.path.join(CONF["workpath"], "flet-client-entitlements.plist")
+os.makedirs(CONF["workpath"], exist_ok=True)
+with open(entitlements_file, "wb") as f:
+    plistlib.dump(client_entitlements, f)
 update_flet_view_icon(client, str(ICON))
 client = update_flet_view_version_info(client, BUNDLE_ID, APP_NAME, VERSION, None)
-sign_app_bundle(client)  # ad hoc; build_macos.sh signs it again with a Developer ID if there is one
-if os.environ.get("MACOS_SIGN_IDENTITY"):
+sign_app_bundle(client)  # ad hoc, nested code included
+identity = os.environ.get("MACOS_SIGN_IDENTITY")
+if identity:  # Developer ID, hardened runtime, nested code included
     subprocess.run(["codesign", "--force", "--deep", "--options", "runtime", "--timestamp",
-                    "-s", os.environ["MACOS_SIGN_IDENTITY"], client], check=True)
+                    "-s", identity, client], check=True)
+# The app itself, with its entitlements
+subprocess.run(["codesign", "--force", "--entitlements", entitlements_file, "-s", identity or "-",
+                *(["--options", "runtime", "--timestamp"] if identity else []), client], check=True)
+subprocess.run(["codesign", "--verify", "--deep", "--strict", client], check=True)
+assert read_entitlements(client).get("com.apple.security.files.user-selected.read-write"), \
+    "the Flet client lost its file access entitlement"
 flet_hook_config.client_files = stage_client_archive(
     client, os.path.basename(client), get_client_archive_name(client),
     os.path.join(CONF["workpath"], "flet-client"))

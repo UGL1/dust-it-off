@@ -1,15 +1,15 @@
 # Windows version resource of DustItOff.exe (PyInstaller format)
 VSVersionInfo(
-  ffi=FixedFileInfo(filevers=(0, 3, 0, 0), prodvers=(0, 3, 0, 0), mask=0x3f, flags=0x0,
+  ffi=FixedFileInfo(filevers=(0, 4, 0, 0), prodvers=(0, 4, 0, 0), mask=0x3f, flags=0x0,
                     OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)),
   kids=[
     StringFileInfo([StringTable('040904B0', [
       StringStruct('FileDescription', 'Dust It Off! - Traktor stem files maker'),
-      StringStruct('FileVersion', '0.3.0'),
+      StringStruct('FileVersion', '0.4.0'),
       StringStruct('InternalName', 'DustItOff'),
       StringStruct('OriginalFilename', 'DustItOff.exe'),
       StringStruct('ProductName', 'Dust It Off!'),
-      StringStruct('ProductVersion', '0.3.0')])]),
+      StringStruct('ProductVersion', '0.4.0')])]),
     VarFileInfo([VarStruct('Translation', [1033, 1200])])
   ]
 )

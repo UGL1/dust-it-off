@@ -7,7 +7,7 @@
 ; install folder: updates keep them; the uninstaller offers to remove them.
 
 #define AppName "Dust It Off!"
-#define AppVersion "0.3.0"
+#define AppVersion "0.4.0"
 #define AppExe "DustItOff.exe"
 #define Dist "..\dist\DustItOff"
 

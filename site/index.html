@@ -56,16 +56,20 @@
         <img src="assets/dont-pay-vibe-coded.webp" alt="Don't pay for vibe coded software">
       </figure>
       <div class="cta">
-        <a class="btn btn-primary" href="#download">
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5v-2z"/></svg>
+        <a class="btn btn-primary" href="#windows-version">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5l7.5-1v7H3zm8.5-1.2L21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zm8.5 0H21V21l-9.5-1.3z"/></svg>
           <span lang="en">Download for Windows</span><span lang="fr">Télécharger pour Windows</span>
+        </a>
+        <a class="btn btn-primary" href="#mac-version">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v10H3V6a1 1 0 0 1 1-1zm1 2v7h14V7H5zM1 17h22v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-1z"/></svg>
+          <span lang="en">Download for Mac</span><span lang="fr">Télécharger pour Mac</span>
         </a>
         <a class="btn btn-ghost" href="#how"><span lang="en">How it works</span><span lang="fr">Comment ça marche</span></a>
       </div>
       <div class="badges">
         <span class="badge"><span class="dot"></span><span lang="en">Free</span><span lang="fr">Gratuit</span></span>
         <span class="badge"><span class="dot blue"></span>Windows 10 / 11 (64-bit)</span>
-        <a class="badge" href="#mac-version"><span class="dot"></span><span lang="en">Also on Mac (Apple Silicon, secondary)</span><span lang="fr">Aussi sur Mac (Apple Silicon, secondaire)</span></a>
+        <span class="badge"><span class="dot blue"></span><span lang="en">Mac with Apple Silicon (slower: no NVIDIA GPU)</span><span lang="fr">Mac Apple Silicon (plus lent : pas de GPU NVIDIA)</span></span>
         <span class="badge"><span class="dot orange"></span><span lang="en">Runs 100% on your PC</span><span lang="fr">Tourne 100 % sur votre PC</span></span>
       </div>
 
@@ -183,37 +187,31 @@
         <div class="kicker"><span lang="en">Download</span><span lang="fr">Téléchargement</span></div>
         <h2><span lang="en">Get Dust It Off!</span><span lang="fr">Obtenir Dust It Off!</span></h2>
       </div>
-      <div class="download-box">
-        <div>
-          <div class="win-only">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5l7.5-1v7H3zm8.5-1.2L21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zm8.5 0H21V21l-9.5-1.3z"/></svg>
-            <span lang="en">Made for Windows</span><span lang="fr">Conçue pour Windows</span>
-          </div>
-          <p class="dim">
-            <span lang="en">Dust It Off! is developed for Windows 10 and 11 (64-bit). A secondary Mac version is available too, with limitations (see below). Linux is not supported.</span>
-            <span lang="fr">Dust It Off! est développée pour Windows 10 et 11 (64 bits). Une version Mac secondaire existe aussi, avec des limites (voir plus bas). Linux n'est pas pris en charge.</span>
-          </p>
+      <p class="dim platforms-intro">
+        <span lang="en">Dust It Off! is available for Windows and Mac. Windows remains the main goal of the project: new features come there first. Linux is not supported.</span>
+        <span lang="fr">Dust It Off! est disponible pour Windows et Mac. Windows reste l'objectif principal du projet : les nouveautés y arrivent en premier. Linux n'est pas pris en charge.</span>
+      </p>
+      <div class="platforms">
+        <!-- Windows -->
+        <div class="platform" id="windows-version">
+          <div class="platform-name"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5l7.5-1v7H3zm8.5-1.2L21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zm8.5 0H21V21l-9.5-1.3z"/></svg><span>Windows</span><span class="tag"><span lang="en">main version</span><span lang="fr">version principale</span></span></div>
           <p>
             <!-- latest GitHub release: the asset name must stay "DustItOff-windows-setup.zip" -->
             <a class="btn btn-primary" href="https://github.com/UGL1/dust-it-off/releases/latest/download/DustItOff-windows-setup.zip">
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5v-2z"/></svg>
-              <span lang="en">Download v0.4.0 (installer)</span><span lang="fr">Télécharger la v0.4.0 (installateur)</span>
+              <span lang="en">Download v0.4.0 for Windows</span><span lang="fr">Télécharger la v0.4.0 pour Windows</span>
             </a>
           </p>
           <p class="small">
-            <span lang="en">A 1.7 GB zip file (most of it is the AI engine). Extract it, then run <code>DustItOff-0.4.0-setup.exe</code>, keeping it next to the <code>.bin</code> file. No administrator rights needed. <a href="https://github.com/UGL1/dust-it-off/releases" target="_blank" rel="noopener">All versions</a>.</span>
-            <span lang="fr">Un fichier zip de 1,7 Go (surtout le moteur d'IA). Décompressez-le, puis lancez <code>DustItOff-0.4.0-setup.exe</code> en le laissant à côté du fichier <code>.bin</code>. Aucun droit administrateur requis. <a href="https://github.com/UGL1/dust-it-off/releases" target="_blank" rel="noopener">Toutes les versions</a>.</span>
+            <span lang="en">A 1.7 GB zip file (most of it is the AI engine). Extract it, then run <code>DustItOff-0.4.0-setup.exe</code>, keeping it next to the <code>.bin</code> file. No administrator rights needed.</span>
+            <span lang="fr">Un fichier zip de 1,7 Go (surtout le moteur d'IA). Décompressez-le, puis lancez <code>DustItOff-0.4.0-setup.exe</code> en le laissant à côté du fichier <code>.bin</code>. Aucun droit administrateur requis.</span>
           </p>
           <p class="small">
             <span lang="en">The installer isn't code-signed yet: Windows SmartScreen may show a warning ("More info" → "Run anyway").</span>
             <span lang="fr">L'installateur n'est pas encore signé : Windows SmartScreen peut afficher un avertissement (« Informations complémentaires » → « Exécuter quand même »).</span>
           </p>
-          <p class="small"><span lang="en">Source code:</span><span lang="fr">Code source :</span> <a href="https://github.com/UGL1/dust-it-off" target="_blank" rel="noopener">github.com/UGL1/dust-it-off</a> — <span lang="en">licence</span><span lang="fr">licence</span> GPL-3.0-or-later.</p>
-        </div>
-        <div>
-          <h3><span lang="en">Requirements</span><span lang="fr">Configuration requise</span></h3>
           <ul class="reqs">
-            <li><span class="k">System</span><span>Windows 10 / 11, 64-bit</span></li>
+            <li><span class="k"><span lang="en">System</span><span lang="fr">Système</span></span><span><span lang="en">Windows 10 / 11, 64-bit</span><span lang="fr">Windows 10 / 11, 64 bits</span></span></li>
             <li><span class="k"><span lang="en">Graphics card</span><span lang="fr">Carte graphique</span></span>
               <span><span lang="en">NVIDIA GPU with a recent driver, strongly recommended (works on CPU, but very slowly)</span><span lang="fr">GPU NVIDIA avec un pilote récent, fortement recommandé (fonctionne sur le processeur, mais très lentement)</span></span></li>
             <li><span class="k"><span lang="en">Disk space</span><span lang="fr">Espace disque</span></span><span><span lang="en">about 6 GB (app 4.3 GB + AI models 1.2 GB)</span><span lang="fr">environ 6 Go (app 4,3 Go + modèles d'IA 1,2 Go)</span></span></li>
@@ -221,28 +219,34 @@
               <span><span lang="en">at first launch, to download the AI models and Apple's AAC encoder; then only for cover search</span><span lang="fr">au premier lancement, pour télécharger les modèles d'IA et l'encodeur AAC d'Apple ; ensuite seulement pour la recherche de pochettes</span></span></li>
           </ul>
         </div>
-      </div>
 
-      <!-- Mac version: secondary, built by .github/workflows/macos.yml and attached to the v0.4.0 release -->
-      <div class="note mac-version" id="mac-version">
-        <h3><span lang="en">Mac version (Apple Silicon)</span><span lang="fr">Version Mac (Apple Silicon)</span></h3>
-        <p>
-          <span lang="en"><strong>Windows is the main goal of this project.</strong> The Mac version is a secondary build: it gets fewer tests and fewer updates, and new features come to Windows first.</span>
-          <span lang="fr"><strong>Windows est l'objectif principal de ce projet.</strong> La version Mac est secondaire : elle est moins testée, moins souvent mise à jour, et les nouveautés arrivent d'abord sur Windows.</span>
-        </p>
-        <ul>
-          <li><span lang="en"><strong>Slower:</strong> Macs have no NVIDIA graphics card, so the AI separation runs on the Apple GPU (or the processor), which takes much longer per track than on a recent NVIDIA GPU.</span><span lang="fr"><strong>Plus lente :</strong> les Mac n'ont pas de carte graphique NVIDIA, la séparation par IA tourne donc sur le GPU Apple (ou le processeur), ce qui prend bien plus de temps par morceau qu'avec un GPU NVIDIA récent.</span></li>
-          <li><span lang="en"><strong>Apple Silicon only</strong> (M1 or later), macOS 12.3 or later. Intel Macs are not supported.</span><span lang="fr"><strong>Apple Silicon uniquement</strong> (M1 ou plus récent), macOS 12.3 ou plus récent. Les Mac Intel ne sont pas pris en charge.</span></li>
-          <li><span lang="en"><strong>Not notarized by Apple:</strong> at the first launch, right-click the app → Open (or allow it in System Settings → Privacy &amp; Security).</span><span lang="fr"><strong>Non notarisée par Apple :</strong> au premier lancement, clic droit sur l'app → Ouvrir (ou autorisez-la dans Réglages Système → Confidentialité et sécurité).</span></li>
-          <li><span lang="en">No extra encoder to install: macOS already includes Apple's AAC encoder.</span><span lang="fr">Aucun encodeur à installer : macOS intègre déjà l'encodeur AAC d'Apple.</span></li>
-        </ul>
-        <p>
-          <a class="btn btn-ghost" href="https://github.com/UGL1/dust-it-off/releases/download/v0.4.0/DustItOff-0.4.0-macos-arm64.dmg">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5v-2z"/></svg>
-            <span lang="en">Download v0.4.0 for Mac (.dmg, 360 MB)</span><span lang="fr">Télécharger la v0.4.0 pour Mac (.dmg, 360 Mo)</span>
-          </a>
-        </p>
+        <!-- Mac: built by .github/workflows/macos.yml, attached to the v0.4.0 release -->
+        <div class="platform" id="mac-version">
+          <div class="platform-name"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v10H3V6a1 1 0 0 1 1-1zm1 2v7h14V7H5zM1 17h22v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-1z"/></svg><span>Mac</span><span class="tag"><span lang="en">Apple Silicon</span><span lang="fr">Apple Silicon</span></span></div>
+          <p>
+            <a class="btn btn-primary" href="https://github.com/UGL1/dust-it-off/releases/download/v0.4.0/DustItOff-0.4.0-macos-arm64.dmg">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5v-2z"/></svg>
+              <span lang="en">Download v0.4.0 for Mac</span><span lang="fr">Télécharger la v0.4.0 pour Mac</span>
+            </a>
+          </p>
+          <p class="note slower">
+            <span lang="en"><strong>Slower than on Windows:</strong> Macs have no NVIDIA graphics card, so the AI separation runs on the Apple GPU and takes much longer per track. The Mac version is also secondary: fewer tests, and new features come to Windows first.</span>
+            <span lang="fr"><strong>Plus lente que sous Windows :</strong> les Mac n'ont pas de carte graphique NVIDIA, la séparation par IA tourne donc sur le GPU Apple et prend bien plus de temps par morceau. La version Mac est aussi secondaire : moins testée, et les nouveautés arrivent d'abord sur Windows.</span>
+          </p>
+          <p class="small">
+            <span lang="en">A 360 MB disk image: open it and drag the app into Applications. Not notarized by Apple: at the first launch, right-click the app → Open (or allow it in System Settings → Privacy &amp; Security).</span>
+            <span lang="fr">Une image disque de 360 Mo : ouvrez-la et glissez l'app dans Applications. Non notarisée par Apple : au premier lancement, clic droit sur l'app → Ouvrir (ou autorisez-la dans Réglages Système → Confidentialité et sécurité).</span>
+          </p>
+          <ul class="reqs">
+            <li><span class="k"><span lang="en">System</span><span lang="fr">Système</span></span><span><span lang="en">macOS 12.3 or later, Apple Silicon (M1 or later); Intel Macs are not supported</span><span lang="fr">macOS 12.3 ou plus récent, Apple Silicon (M1 ou plus récent) ; les Mac Intel ne sont pas pris en charge</span></span></li>
+            <li><span class="k"><span lang="en">Graphics card</span><span lang="fr">Carte graphique</span></span>
+              <span><span lang="en">the Mac's built-in Apple GPU (slower than an NVIDIA GPU)</span><span lang="fr">le GPU Apple intégré au Mac (plus lent qu'un GPU NVIDIA)</span></span></li>
+            <li><span class="k"><span lang="en">Internet</span><span lang="fr">Internet</span></span>
+              <span><span lang="en">at first launch, to download the AI models; then only for cover search (Apple's AAC encoder is built into macOS)</span><span lang="fr">au premier lancement, pour télécharger les modèles d'IA ; ensuite seulement pour la recherche de pochettes (l'encodeur AAC d'Apple est intégré à macOS)</span></span></li>
+          </ul>
+        </div>
       </div>
+      <p class="small platforms-foot"><a href="https://github.com/UGL1/dust-it-off/releases" target="_blank" rel="noopener"><span lang="en">All versions</span><span lang="fr">Toutes les versions</span></a> · <span lang="en">Source code:</span><span lang="fr">Code source :</span> <a href="https://github.com/UGL1/dust-it-off" target="_blank" rel="noopener">github.com/UGL1/dust-it-off</a> — <span lang="en">licence</span><span lang="fr">licence</span> GPL-3.0-or-later.</p>
     </div>
   </section>
 

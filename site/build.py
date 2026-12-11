@@ -16,6 +16,7 @@ data), and sitemap.xml and robots.txt. Standard library only.
 The GitHub Pages workflow runs it at every push and publishes the output folder.
 """
 
+import hashlib
 import html
 import json
 import re
@@ -31,6 +32,10 @@ LANGS = ("en", "fr")
 PAGES = ("index.html", "make-traktor-stems.html", "remove-vocals-for-djing.html",
          "ni-stems-format.html", "legal.html")
 SHARED = ("assets", "style.css", "lang.js")  # copied once, at the root
+# Short content hash added to these URLs (style.css?v=...): a deploy never pairs new pages
+# with a stylesheet or script cached by the browser from the previous one.
+CACHE_BUSTED = {name: hashlib.sha256((Path(__file__).parent / name).read_bytes()).hexdigest()[:10]
+                for name in ("style.css", "lang.js")}
 DOWNLOAD = "https://github.com/UGL1/dust-it-off/releases/latest/download/DustItOff-windows-setup.zip"
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
         "source", "track", "wbr"}
@@ -77,6 +82,8 @@ class OneLanguage(HTMLParser):
         if value == "index.html" or value.startswith("index.html#"):
             value = value[len("index.html"):]
             return ("./" + value) if value else "./"
+        if value in CACHE_BUSTED:  # new version = new URL, so browsers don't keep an old copy
+            value = f"{value}?v={CACHE_BUSTED[value]}"
         if self.lang != "en" and value.split("/")[0].split("?")[0] in SHARED:
             return "../" + value
         return value

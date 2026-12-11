@@ -186,11 +186,11 @@
         <div>
           <div class="win-only">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5l7.5-1v7H3zm8.5-1.2L21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zm8.5 0H21V21l-9.5-1.3z"/></svg>
-            <span lang="en">Windows only, for now</span><span lang="fr">Windows uniquement, pour l'instant</span>
+            <span lang="en">Made for Windows</span><span lang="fr">Conçue pour Windows</span>
           </div>
           <p class="dim">
-            <span lang="en">Dust It Off! currently supports Windows 10 and 11 (64-bit) only. macOS and Linux are not supported at the moment.</span>
-            <span lang="fr">Dust It Off! ne prend en charge pour l'instant que Windows 10 et 11 (64 bits). macOS et Linux ne sont pas pris en charge pour le moment.</span>
+            <span lang="en">Dust It Off! is developed for Windows 10 and 11 (64-bit). A secondary Mac version is available too, with limitations (see below). Linux is not supported.</span>
+            <span lang="fr">Dust It Off! est développée pour Windows 10 et 11 (64 bits). Une version Mac secondaire existe aussi, avec des limites (voir plus bas). Linux n'est pas pris en charge.</span>
           </p>
           <p>
             <!-- latest GitHub release: the asset name must stay "DustItOff-windows-setup.zip" -->
@@ -220,6 +220,27 @@
               <span><span lang="en">at first launch, to download the AI models and Apple's AAC encoder; then only for cover search</span><span lang="fr">au premier lancement, pour télécharger les modèles d'IA et l'encodeur AAC d'Apple ; ensuite seulement pour la recherche de pochettes</span></span></li>
           </ul>
         </div>
+      </div>
+
+      <!-- Mac version: secondary, built by .github/workflows/macos.yml and attached to the v0.4.0 release -->
+      <div class="note mac-version">
+        <h3><span lang="en">Mac version (Apple Silicon)</span><span lang="fr">Version Mac (Apple Silicon)</span></h3>
+        <p>
+          <span lang="en"><strong>Windows is the main goal of this project.</strong> The Mac version is a secondary build: it gets fewer tests and fewer updates, and new features come to Windows first.</span>
+          <span lang="fr"><strong>Windows est l'objectif principal de ce projet.</strong> La version Mac est secondaire : elle est moins testée, moins souvent mise à jour, et les nouveautés arrivent d'abord sur Windows.</span>
+        </p>
+        <ul>
+          <li><span lang="en"><strong>Slower:</strong> Macs have no NVIDIA graphics card, so the AI separation runs on the Apple GPU (or the processor), which takes much longer per track than on a recent NVIDIA GPU.</span><span lang="fr"><strong>Plus lente :</strong> les Mac n'ont pas de carte graphique NVIDIA, la séparation par IA tourne donc sur le GPU Apple (ou le processeur), ce qui prend bien plus de temps par morceau qu'avec un GPU NVIDIA récent.</span></li>
+          <li><span lang="en"><strong>Apple Silicon only</strong> (M1 or later), macOS 12.3 or later. Intel Macs are not supported.</span><span lang="fr"><strong>Apple Silicon uniquement</strong> (M1 ou plus récent), macOS 12.3 ou plus récent. Les Mac Intel ne sont pas pris en charge.</span></li>
+          <li><span lang="en"><strong>Not notarized by Apple:</strong> at the first launch, right-click the app → Open (or allow it in System Settings → Privacy &amp; Security).</span><span lang="fr"><strong>Non notarisée par Apple :</strong> au premier lancement, clic droit sur l'app → Ouvrir (ou autorisez-la dans Réglages Système → Confidentialité et sécurité).</span></li>
+          <li><span lang="en">No extra encoder to install: macOS already includes Apple's AAC encoder.</span><span lang="fr">Aucun encodeur à installer : macOS intègre déjà l'encodeur AAC d'Apple.</span></li>
+        </ul>
+        <p>
+          <a class="btn btn-ghost" href="https://github.com/UGL1/dust-it-off/releases/download/v0.4.0/DustItOff-0.4.0-macos-arm64.dmg">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5v-2z"/></svg>
+            <span lang="en">Download v0.4.0 for Mac (.dmg, 360 MB)</span><span lang="fr">Télécharger la v0.4.0 pour Mac (.dmg, 360 Mo)</span>
+          </a>
+        </p>
       </div>
     </div>
   </section>
@@ -285,7 +306,7 @@
         </details>
         <details>
           <summary><span lang="en">Is there a Mac version?</span><span lang="fr">Existe-t-il une version Mac ?</span></summary>
-          <p><span lang="en">Not yet: Dust It Off! runs on Windows 10 and 11 (64-bit) only for now.</span><span lang="fr">Pas encore : Dust It Off! ne fonctionne pour l'instant que sous Windows 10 et 11 (64 bits).</span></p>
+          <p><span lang="en">Yes, for Apple Silicon Macs (M1 or later), but it is secondary: Windows remains the main goal of the project. The Mac version is slower, because Macs have no NVIDIA graphics card, and it isn't notarized by Apple (right-click → Open at the first launch). See <a href="#download">Download</a>.</span><span lang="fr">Oui, pour les Mac Apple Silicon (M1 ou plus récent), mais elle est secondaire : Windows reste l'objectif principal du projet. La version Mac est plus lente, car les Mac n'ont pas de carte graphique NVIDIA, et elle n'est pas notarisée par Apple (clic droit → Ouvrir au premier lancement). Voir <a href="#download">Téléchargement</a>.</span></p>
         </details>
       </div>
     </div>

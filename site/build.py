@@ -196,7 +196,7 @@ def head_tags(page: str, lang: str, title: str, description: str, version: str) 
             "inLanguage": lang,
             "applicationCategory": "MultimediaApplication",
             "applicationSubCategory": "Stem separation",
-            "operatingSystem": "Windows 10, Windows 11",
+            "operatingSystem": "Windows 10, Windows 11, macOS (Apple Silicon)",
             "softwareVersion": version,
             "downloadUrl": DOWNLOAD,
             "license": "https://www.gnu.org/licenses/gpl-3.0.html",

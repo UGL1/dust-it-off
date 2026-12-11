@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 import threading
 import time
 import traceback
@@ -20,7 +21,10 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
 APP_NAME = "Dust It Off!"
-DATA_DIR = Path(os.environ.get("APPDATA", Path.home())) / "DustItOff"
+if sys.platform == "darwin":
+    DATA_DIR = Path.home() / "Library" / "Application Support" / "DustItOff"
+else:
+    DATA_DIR = Path(os.environ.get("APPDATA", Path.home())) / "DustItOff"
 OLD_DATA_DIR = DATA_DIR.with_name("TraktorStemsBatch")  # before the app was renamed
 SETTINGS_FILE = DATA_DIR / "settings.json"
 QUEUE_FILE = DATA_DIR / "queue.json"

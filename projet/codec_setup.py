@@ -7,6 +7,9 @@
   inside the iTunes installer. It is downloaded from Apple and only the DLLs qaac
   needs are extracted into QAAC_DIR/QTfiles64, where qaac looks for them first.
   Nothing is installed system-wide and no admin rights are needed.
+
+On macOS, Apple's AAC encoder is part of the system and is used through afconvert
+(/usr/bin/afconvert): there is nothing to install, only ffmpeg / ffprobe are checked.
 """
 
 from __future__ import annotations
@@ -19,6 +22,7 @@ import re
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 import urllib.request
 import zipfile
@@ -36,6 +40,9 @@ ITUNES_URL = "https://www.apple.com/itunes/download/win64"  # redirects to the c
 APPLE_DLLS = ("ASL.dll", "CoreAudioToolbox.dll", "CoreFoundation.dll", "icudt*.dll",
               "libdispatch.dll", "libicu*.dll", "objc.dll",
               "msvcp140*.dll", "vcruntime140*.dll", "concrt140.dll")
+
+MACOS = sys.platform == "darwin"
+AFCONVERT_EXE = Path("/usr/bin/afconvert")
 
 _NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
 _USER_AGENT = "stems-batch-app"
@@ -58,6 +65,10 @@ class ToolStatus:
 
 def check_tools(qaac_exe: Path = QAAC_EXE) -> ToolStatus:
     ffmpeg = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+    if MACOS:  # qaac isn't used: "qaac" and "apple_codec" both mean afconvert is there
+        found = AFCONVERT_EXE.is_file()
+        return ToolStatus(ffmpeg, found, found,
+                          "macOS AAC encoder (afconvert)" if found else f"{AFCONVERT_EXE} not found")
     if not qaac_exe.is_file():
         return ToolStatus(ffmpeg, False, False, f"{qaac_exe} not found")
     try:
@@ -186,6 +197,8 @@ def install_apple_codec(progress: Progress, dest: Path = QAAC_DIR) -> None:
 
 def install_missing(status: ToolStatus, progress: Progress, dest: Path = QAAC_DIR) -> ToolStatus:
     """Install qaac and/or Apple's encoder if missing; returns the new status."""
+    if MACOS:
+        raise RuntimeError("Apple's AAC encoder is part of macOS: there is nothing to install")
     if not status.qaac:
         install_qaac(progress, dest)
     if not check_tools(dest / "qaac64.exe").apple_codec:

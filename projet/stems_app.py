@@ -18,19 +18,28 @@ import webbrowser
 from pathlib import Path
 
 
-def prepare_frozen_app() -> None:
-    """Set up the Windows package (PyInstaller, see packaging/): bundled tools and no console.
+MACOS = sys.platform == "darwin"
 
-    Package layout:  DustItOff.exe, _internal/ (Python, torch...), _internal/ffmpeg/,
+
+def prepare_frozen_app() -> None:
+    """Set up the package (PyInstaller, see packaging/): bundled tools and no console.
+
+    Windows layout:  DustItOff.exe, _internal/ (Python, torch...), _internal/ffmpeg/,
     _internal/flet_client/flet.exe (the Flet window).
+    macOS layout:    Dust It Off.app, with ffmpeg/ in the bundle; the Flet window is a
+    bundled archive that flet unpacks into ~/.flet/client at the first start.
     """
     if not getattr(sys, "frozen", False):
         return
     bundle = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
     os.environ["PATH"] = str(bundle / "ffmpeg") + os.pathsep + os.environ.get("PATH", "")
-    os.environ.setdefault("FLET_VIEW_PATH", str(bundle / "flet_client"))
-    if sys.stdout is None or sys.stderr is None:  # windowed exe: print() needs somewhere to go
-        log_dir = Path(os.environ.get("APPDATA", Path.home())) / "DustItOff"
+    if not MACOS:
+        os.environ.setdefault("FLET_VIEW_PATH", str(bundle / "flet_client"))
+    if MACOS or sys.stdout is None or sys.stderr is None:  # windowed app: print() needs somewhere to go
+        if MACOS:
+            log_dir = Path.home() / "Library" / "Logs" / "DustItOff"
+        else:
+            log_dir = Path(os.environ.get("APPDATA", Path.home())) / "DustItOff"
         log_dir.mkdir(parents=True, exist_ok=True)
         log = open(log_dir / "app.log", "w", encoding="utf-8", buffering=1, errors="replace")
         sys.stdout = sys.stdout or log
@@ -45,6 +54,7 @@ import batch_queue as bq  # noqa: E402
 import codec_setup as cs  # noqa: E402
 
 REFRESH_SECONDS = 0.3
+COMPUTER = "Mac" if MACOS else "PC"
 SHUTDOWN_DELAY = 60  # seconds of countdown before shutting the PC down
 
 ASSETS = Path(__file__).resolve().parent / "assets"
@@ -172,7 +182,7 @@ TIP_REPORT = ("Before separating anything, show the covers found online for the 
               "Covers at or above your certainty setting are selected by default.\n"
               "The queue waits for your choice.\n"
               "Off: covers are added according to the certainty setting alone.")
-TIP_SHUTDOWN = ("When the last file of the queue is processed, shut down the PC\n"
+TIP_SHUTDOWN = (f"When the last file of the queue is processed, shut down the {COMPUTER}\n"
                 f"(after a {SHUTDOWN_DELAY}-second countdown you can cancel).\n"
                 "Applies to this session only: the switch is off at every launch.")
 TIP_MODELS = ("The separation models are fixed:\n"
@@ -223,7 +233,8 @@ class QueueRow:
         self.bar = ft.ProgressBar(width=180, value=0, visible=False)
         self.remove = ft.IconButton(ft.Icons.CLOSE, icon_size=18, on_click=self.on_remove)
         self.reveal = ft.IconButton(ft.Icons.FOLDER_OPEN, icon_size=18, visible=False,
-                                    tooltip="Open in Explorer", on_click=self.on_reveal)
+                                    tooltip="Show in Finder" if MACOS else "Open in Explorer",
+                                    on_click=self.on_reveal)
         self.thumb = ft.Container(width=THUMB_SIZE, height=THUMB_SIZE, border_radius=6,
                                   bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
                                   clip_behavior=ft.ClipBehavior.ANTI_ALIAS, alignment=ft.Alignment.CENTER,
@@ -505,7 +516,7 @@ class StemsApp:
                                            tooltip="Remove every file from the queue (asks first).\n"
                                                    "Stem files already made are kept.")
         self.summary = ft.Text(expand=True)
-        self.shutdown_switch = ft.Switch(label="Shut down the PC when the queue is finished", value=False,
+        self.shutdown_switch = ft.Switch(label=f"Shut down the {COMPUTER} when the queue is finished", value=False,
                                          tooltip=TIP_SHUTDOWN)
         self.current = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT, no_wrap=True,
                                overflow=ft.TextOverflow.ELLIPSIS)
@@ -627,7 +638,12 @@ class StemsApp:
     def reveal_in_explorer(self, output: str) -> None:
         """Open Explorer on the stem file (selected), or on its folder."""
         path = Path(output)
-        if path.exists():
+        if MACOS:
+            if path.exists() or path.parent.exists():
+                subprocess.Popen(["open", "-R", str(path)] if path.exists() else ["open", str(path.parent)])
+            else:
+                self.toast(f"Not found: {path}")
+        elif path.exists():
             subprocess.Popen(f'explorer /select,"{path}"')  # explorer wants the quotes after the comma
         elif path.parent.exists():
             os.startfile(path.parent)
@@ -688,7 +704,7 @@ class StemsApp:
         for left in range(SHUTDOWN_DELAY, 0, -1):
             if self.shutdown_cancelled or self.closing:
                 return
-            text.value = f"The PC will shut down in {left} s."
+            text.value = f"The {COMPUTER} will shut down in {left} s."
             bar.value = left / SHUTDOWN_DELAY
             self.page.update()
             await asyncio.sleep(1)
@@ -698,9 +714,17 @@ class StemsApp:
 
     async def shut_down(self) -> None:
         """Save everything, then ask Windows to shut down (programs get the usual chance to close)."""
-        self.worker.log("Shutting down the PC")
+        self.worker.log(f"Shutting down the {COMPUTER}")
         self.settings.save()
         self.store.save()
+        if MACOS:
+            # Normal shutdown, like the Apple menu (macOS asks once to let the app control System Events)
+            try:
+                subprocess.run(["osascript", "-e", 'tell application "System Events" to shut down'],
+                               check=True, capture_output=True)
+            except (OSError, subprocess.CalledProcessError) as ex:
+                self.alert("Shutdown failed", f"macOS refused to shut down: {ex}")
+            return
         try:
             subprocess.run(["shutdown", "/s", "/t", "0"], check=True,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -785,6 +809,8 @@ class StemsApp:
                         color=ft.Colors.ON_SURFACE_VARIANT),
                 ft.Divider(),
                 section_title("Encoder status",
+                              "Apple's AAC encoder (built into macOS) and ffmpeg / ffprobe are needed."
+                              if MACOS else
                               "qaac and Apple's AAC encoder (from Apple's iTunes installer) are needed,\n"
                               f"as well as ffmpeg / ffprobe on the PATH.\nqaac folder: {cs.QAAC_DIR}"),
                 self.tools_text,
@@ -892,6 +918,20 @@ class StemsApp:
     async def check_codecs(self, offer: bool) -> None:
         self.tools = await asyncio.to_thread(cs.check_tools)
         t = self.tools
+        if MACOS:
+            self.tools_text.value = "\n".join([
+                f"ffmpeg / ffprobe: {'found' if t.ffmpeg else 'NOT FOUND on the PATH'}",
+                f"Apple AAC encoder: {'built into macOS (afconvert)' if t.apple_codec else 'NOT FOUND'}"])
+            self.install_btn.visible = False
+            self.refresh(force=True)
+            if not t.ffmpeg:
+                self.alert("ffmpeg not found",
+                           "ffmpeg and ffprobe are needed to read the audio files and build the stem files, "
+                           "but they were not found on the PATH. Install ffmpeg (for example with "
+                           "'brew install ffmpeg'), then restart the app.")
+            elif not t.apple_codec:
+                self.alert("Encoder not found", t.detail)
+            return
         lines = [f"ffmpeg / ffprobe: {'found' if t.ffmpeg else 'NOT FOUND on the PATH'}",
                  f"qaac: {'found' if t.qaac else 'not installed'}",
                  f"Apple AAC encoder: {'found' if t.apple_codec else 'not installed'}"]
